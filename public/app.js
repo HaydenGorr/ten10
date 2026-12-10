@@ -92,21 +92,37 @@
     myHistory = [{ w, n: (prev ? prev.n : 0) + 1, t: Date.now() }, ...myHistory.filter((x) => x.w !== w)].slice(0, 100);
     store.set(K.history, myHistory);
   }
+  // Word lists for the current word length (the room's 5/6 letter setting). LISTS caches each length.
+  let LEN = 5;
   let WORDS = null; // may be guessed
   let TARGETS = null; // may be chosen as a secret word (no plurals)
   let ANSWERS = [];
+  const LISTS = {};
+  const loading = {};
 
-  async function loadWords() {
-    if (WORDS) return;
+  function useLength(len) {
+    LEN = len;
+    ({ words: WORDS, targets: TARGETS, answers: ANSWERS } = LISTS[len]);
+  }
+
+  async function loadWords(len = 5) {
+    if (!LISTS[len]) await (loading[len] = loading[len] || fetchLists(len).finally(() => delete loading[len]));
+    if (!WORDS) useLength(len);
+  }
+
+  async function fetchLists(len) {
+    const sfx = len === 5 ? '' : String(len);
     for (let i = 0; i < 4; i++) {
       try {
-        const [a, b, c] = await Promise.all([fetch('/words.txt'), fetch('/answers.txt'), fetch('/targets.txt')]);
+        const [a, b, c] = await Promise.all([fetch(`/words${sfx}.txt`), fetch(`/answers${sfx}.txt`), fetch(`/targets${sfx}.txt`)]);
         if (!a.ok || !b.ok || !c.ok) throw new Error('bad status');
-        WORDS = new Set((await a.text()).split('\n').filter(Boolean));
-        ANSWERS = (await b.text()).split('\n').filter(Boolean);
-        TARGETS = new Set((await c.text()).split('\n').filter(Boolean));
+        LISTS[len] = {
+          words: new Set((await a.text()).split('\n').filter(Boolean)),
+          answers: (await b.text()).split('\n').filter(Boolean),
+          targets: new Set((await c.text()).split('\n').filter(Boolean)),
+        };
         // the saved list holds words to use as secret words: valid and not plurals
-        const clean = myWords.filter((w) => TARGETS.has(w));
+        const clean = myWords.filter((w) => w.length !== len || LISTS[len].targets.has(w));
         if (clean.length !== myWords.length) { myWords = clean; store.set(K.words, myWords); }
         return;
       } catch { await new Promise((r) => setTimeout(r, 800 * (i + 1))); }
@@ -168,7 +184,7 @@
       nameIn.addEventListener('keydown', (e) => e.key === 'Enter' && (saveName(), nameIn.blur()));
 
       const msg = h('div', { class: 'msg' });
-      const addIn = h('input', { class: 'input word-in', maxlength: 5, placeholder: 'crane', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', enterkeyhint: 'done' });
+      const addIn = h('input', { class: 'input word-in', maxlength: 6, placeholder: 'crane', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', enterkeyhint: 'done' });
       const addBtn = h('button', { class: 'btn primary small', style: 'height:46px', disabled: true, onclick: () => add() }, 'Add');
       const listBox = h('div', { class: 'chips' });
       const count = h('span');
@@ -177,13 +193,16 @@
         count.textContent = myWords.length ? `${myWords.length}` : '';
         listBox.replaceChildren(...myWords.map((w) => h('span', { class: 'chip' }, w, h('button', { class: 'x', 'aria-label': 'Remove ' + w, onclick: () => { myWords = myWords.filter((x) => x !== w); store.set(K.words, myWords); renderList(); onChange && onChange('words'); } }, '✕'))));
       };
-      // validates the moment the fifth letter goes in
+      // the list holds 5- and 6-letter words; a 5-letter word validates the moment its fifth letter goes in,
+      // but "not in word list" waits for a sixth letter since the word may not be finished
+      loadWords(6).then(() => check()).catch(() => {});
       const check = () => {
         const w = addIn.value;
         let state = '', text = '';
-        if (w.length === 5 && WORDS) {
-          if (!WORDS.has(w)) { state = 'bad'; text = 'Not in word list'; }
-          else if (TARGETS && !TARGETS.has(w)) { state = 'bad'; text = 'No plurals'; }
+        const L = LISTS[w.length];
+        if ((w.length === 5 || w.length === 6) && L) {
+          if (!L.words.has(w)) { if (w.length === 6 || !LISTS[6]) { state = 'bad'; text = 'Not in word list'; } }
+          else if (!L.targets.has(w)) { state = 'bad'; text = 'No plurals'; }
           else if (myWords.includes(w)) { state = 'bad'; text = 'Already in your list'; }
           else state = 'good';
         }
@@ -195,7 +214,7 @@
         return state === 'good';
       };
       addIn.addEventListener('input', () => {
-        const v = addIn.value.toLowerCase().replace(/[^a-z]/g, '').slice(0, 5);
+        const v = addIn.value.toLowerCase().replace(/[^a-z]/g, '').slice(0, 6);
         if (v !== addIn.value) addIn.value = v;
         check();
       });
@@ -399,7 +418,7 @@
       const W = Math.min(innerWidth, 620) - 28;
       const H = innerHeight;
       const g = 5;
-      const byW = (W - 8 * g - 24 - 22) / 8.5; // my 5 tiles + their 5 tiles at 0.7
+      const byW = (W - (2 * LEN - 2) * g - 24 - 22) / (LEN * 1.7); // my tiles + their tiles at 0.7
       const byH = (H - 450 - 5 * g) / 6;
       const t = Math.max(24, Math.min(64, Math.floor(Math.min(byW, byH))));
       document.documentElement.style.setProperty('--t', t + 'px');
@@ -447,8 +466,21 @@
     function onState(m) {
       const now = Date.now();
       offset = m.serverNow - now;
+      const len = (m.settings && m.settings.len) || 5;
+      if (!LISTS[len]) {
+        // fetch that length's lists first, then handle the newest state
+        const first = !ui.waitState;
+        ui.waitState = m;
+        if (first) loadWords(len).then(() => { const w = ui.waitState; ui.waitState = null; onState(w); }).catch(() => toast('Could not load the word list, please reload'));
+        return;
+      }
       const prev = S;
       S = m;
+      if (len !== LEN) {
+        useLength(len);
+        ui.draft = ''; ui.cur = '';
+        size();
+      }
       if (ui.firstState) {
         // rounds that already exist on load are shown flat (no replayed animation)
         m.myGuesses.forEach((g, i) => (ui.reveal['my:' + i] = 0));
@@ -509,12 +541,12 @@
       if (!md) return;
       const f = md === 'draft' ? 'draft' : 'cur';
       if (/^[a-z]$/.test(k)) {
-        if (ui[f].length < 5) { ui[f] += k; ui.pop = ui[f].length - 1; renderStage(); }
+        if (ui[f].length < LEN) { ui[f] += k; ui.pop = ui[f].length - 1; renderStage(); }
       } else if (k === 'back') {
         ui[f] = ui[f].slice(0, -1); ui.pop = -1; renderStage();
       } else if (k === 'enter') {
         const w = ui[f];
-        if (w.length < 5) { toast('Not enough letters'); return shake(); }
+        if (w.length < LEN) { toast('Not enough letters'); return shake(); }
         if (!WORDS.has(w)) { toast('Not in word list'); return shake(); }
         if (md === 'draft' && !TARGETS.has(w)) { toast('Plurals can’t be secret words'); return shake(); }
         if (md === 'guess') {
@@ -555,7 +587,7 @@
             if (!g.w) return; // skipped turn
             const t = ui.reveal[kind + ':' + i];
             if (t && now - t < REVEAL_MS) return; // still flipping, don't spoil it
-            for (let j = 0; j < 5; j++) {
+            for (let j = 0; j < g.w.length; j++) {
               const l = g.w[j], m = g.m[j];
               if (!best[l] || rank[m] > rank[best[l]]) best[l] = m;
             }
@@ -589,7 +621,7 @@
     function oppName() { return S && S.opp ? S.opp.name : 'your opponent'; }
 
     function wordTiles(word, cls = '') {
-      return [...(word + '     ').slice(0, 5)].map((ch) => h('div', { class: 'tile ' + (ch.trim() ? 'filled ' : '') + cls }, ch.trim()));
+      return [...word.padEnd(LEN).slice(0, LEN)].map((ch) => h('div', { class: 'tile ' + (ch.trim() ? 'filled ' : '') + cls }, ch.trim()));
     }
 
     function renderLobby() {
@@ -613,9 +645,10 @@
       const used = session.get(usedKey, []);
       const wordCard = h('div', { class: 'card' });
       if (!s.you.hasWord) {
-        const inGuessList = ui.draft.length === 5 && WORDS.has(ui.draft);
+        const inGuessList = ui.draft.length === LEN && WORDS.has(ui.draft);
         const valid = inGuessList && TARGETS.has(ui.draft);
-        const bad = ui.draft.length === 5 && !valid;
+        const bad = ui.draft.length === LEN && !valid;
+        const mine = myWords.filter((w) => w.length === LEN);
         const surprise = () => {
           const fresh = ANSWERS.filter((w) => !used.includes(w));
           const src = fresh.length ? fresh : ANSWERS;
@@ -626,11 +659,11 @@
           h('h2', {}, `Choose a word for ${oppName()}`),
           h('div', { class: 'draft' },
             h('button', { class: 'dice', 'aria-label': 'Surprise me', title: 'Surprise me', onclick: surprise }, icon('dice')),
-            [...Array(5)].map((_, i) => h('div', { class: 'tile ' + (ui.draft[i] ? 'filled ' : '') + (ui.pop === i ? 'pop' : '') }, ui.draft[i] || ''))),
+            [...Array(LEN)].map((_, i) => h('div', { class: 'tile ' + (ui.draft[i] ? 'filled ' : '') + (ui.pop === i ? 'pop' : '') }, ui.draft[i] || ''))),
           h('div', { class: 'hint bad' }, bad ? (inGuessList ? 'No plurals' : 'Not in word list') : ''),
           h('button', { class: 'btn primary block', disabled: !valid, onclick: () => lockWord(ui.draft) }, 'Lock it in'),
-          ...(myWords.length
-            ? [h('div', { class: 'chips pick' }, myWords.map((w) => h('button', { class: 'chip' + (used.includes(w) ? ' used' : '') + (ui.draft === w ? ' on' : ''), onclick: () => { ui.draft = w; renderStage(); } }, w)))]
+          ...(mine.length
+            ? [h('div', { class: 'chips pick' }, mine.map((w) => h('button', { class: 'chip' + (used.includes(w) ? ' used' : '') + (ui.draft === w ? ' on' : ''), onclick: () => { ui.draft = w; renderStage(); } }, w)))]
             : [])
         );
       } else {
@@ -650,6 +683,14 @@
       if (s.opp && !s.you.hasWord) {
         wrap.append(h('div', { class: 'status', style: 'margin-top:0' }, h('span', { class: 'dot' + (oppOn ? ' on' : '') }), oppOn ? (s.opp.hasWord ? `${s.opp.name} has picked a word for you` : `${s.opp.name} is choosing a word…`) : `${s.opp.name} stepped away`));
       }
+
+      // word length (changing it clears both secret words)
+      wrap.append(
+        h('div', { class: 'card', style: 'padding:12px 14px' },
+          h('div', { class: 'label-sm', style: 'margin:0 0 8px' }, '🔤 Word length'),
+          h('div', { class: 'chips', style: 'flex-wrap:nowrap' }, [5, 6].map((n) => h('button', { class: 'chip' + (LEN === n ? ' on' : ''), style: 'text-transform:none;flex:1;padding:6px 0;text-align:center', onclick: () => send({ type: 'setLength', len: n }) }, n + ' letters')))
+        )
+      );
 
       // time per round
       const opts = [60, 90, 120, 180, 300, 0];
@@ -674,10 +715,10 @@
       const at = ui.reveal[kind + ':' + r];
       const age = at ? now - at : Infinity;
       const animating = age < REVEAL_MS && g.w;
-      return [0, 1, 2, 3, 4].map((c) =>
+      return [...Array(LEN).keys()].map((c) =>
         g.w
           ? h('div', { class: 'tile ' + g.m[c] + (animating ? ' flip' : ''), style: animating ? `animation-delay:${c * 250 - age}ms` : null }, g.w[c])
-          : h('div', { class: 'tile skip' }, c === 2 ? '–' : '')
+          : h('div', { class: 'tile skip' }, c === (LEN >> 1) ? '–' : '')
       );
     }
 
@@ -692,11 +733,11 @@
       } else if (activeRow) {
         // my side: typing, or locked and held
         if (s.you.locked) L.append(...[...s.you.pending].map((ch) => h('div', { class: 'tile held' }, ch)));
-        else for (let c = 0; c < 5; c++) { const ch = ui.cur[c]; L.append(h('div', { class: 'tile' + (ch ? ' filled' : '') + (ch && ui.pop === c ? ' pop' : '') }, ch || '')); }
+        else for (let c = 0; c < LEN; c++) { const ch = ui.cur[c]; L.append(h('div', { class: 'tile' + (ch ? ' filled' : '') + (ch && ui.pop === c ? ' pop' : '') }, ch || '')); }
         // their side: never shows letters, only whether they have locked in
-        for (let c = 0; c < 5; c++) R.append(h('div', { class: 'tile ' + (s.opp.locked ? 'held' : 'waiting') }, ''));
+        for (let c = 0; c < LEN; c++) R.append(h('div', { class: 'tile ' + (s.opp.locked ? 'held' : 'waiting') }, ''));
       } else {
-        for (let c = 0; c < 5; c++) { L.append(h('div', { class: 'tile' })); R.append(h('div', { class: 'tile' })); }
+        for (let c = 0; c < LEN; c++) { L.append(h('div', { class: 'tile' })); R.append(h('div', { class: 'tile' })); }
       }
       return h('div', { class: 'rr' + (activeRow ? ' active' : '') }, L, R);
     }
@@ -743,7 +784,7 @@
       return h('div', { class: 'heads mine-row' },
         h('div', { class: 'who my' }),
         h('div', { class: 'mine-wrap' },
-          h('div', { class: 'mine' + (hidden ? ' hid' : '') }, [...Array(5)].map((_, i) => h('div', { class: 'tile' }, hidden ? '' : w[i] || ''))),
+          h('div', { class: 'mine' + (hidden ? ' hid' : '') }, [...Array(LEN)].map((_, i) => h('div', { class: 'tile' }, hidden ? '' : w[i] || ''))),
           h('button', { class: 'eye', 'aria-label': hidden ? 'Show my word' : 'Hide my word', 'aria-pressed': hidden ? 'true' : 'false',
             onclick: () => { store.set(K.hideMine, !hidden); renderStage(); } }, icon(hidden ? 'eyeOff' : 'eye'))));
     }
@@ -815,7 +856,7 @@
           $('#timer').classList.toggle('low', left <= 10000 && left > 0);
         }
         // at the buzzer, lock in whatever valid word is on the board
-        if (left <= 350 && mode() === 'guess' && ui.autoSent !== S.round && ui.cur.length === 5 && WORDS.has(ui.cur) && !S.myGuesses.some((g) => g.w === ui.cur)) {
+        if (left <= 350 && mode() === 'guess' && ui.autoSent !== S.round && ui.cur.length === LEN && WORDS.has(ui.cur) && !S.myGuesses.some((g) => g.w === ui.cur)) {
           ui.autoSent = S.round;
           lockGuess(ui.cur);
         }
