@@ -3,21 +3,20 @@
 // public/words.txt stays the (much larger) list of words that may be GUESSED,
 // like the real game's allowed-guesses vs answers split.
 //
-// Rule: a word is a target if it is a known answer, OR it does not end in "s",
-// OR it ends in "ss", OR it is on the small singular allowlist below.
-// Anything else ending in a single "s" is treated as a plural (or verb form).
-// Suffix tricks (us/is/os/as) don't work: in the valid list those endings are
-// overwhelmingly plurals of obscure words ("tabus", "minis", "halos").
+// Rule: every original answer is a target; any other word is a target unless it is a
+// plural, which scripts/plurals.js decides by checking whether the shorter word exists
+// ("roots" -> "root" is a plural, "lotus" -> "lotu" is not).
+//   node scripts/build-targets.js path/to/enable1.txt path/to/scowl-2020.12.07/final
 const fs = require('fs');
 const path = require('path');
+const { loadSources } = require('./plurals');
+
+const { isPlural } = loadSources(...process.argv.slice(2));
 const dir = path.join(__dirname, '..', 'public');
 const read = (f) => fs.readFileSync(path.join(dir, f), 'utf8').split('\n').filter(Boolean);
 
-const SINGULAR_S = ['alias', 'atlas', 'bias', 'kudos', 'lapis', 'lotus', 'genus', 'oasis', 'basis', 'torus', 'rebus', 'mucus', 'fetus', 'sinus', 'bogus', 'texas'];
-
 const valid = read('words.txt');
 const answers = new Set(read('answers.txt'));
-const allow = new Set(SINGULAR_S.filter((w) => valid.includes(w)));
-const targets = valid.filter((w) => answers.has(w) || allow.has(w) || !w.endsWith('s') || w.endsWith('ss'));
+const targets = valid.filter((w) => answers.has(w) || !isPlural(w));
 fs.writeFileSync(path.join(dir, 'targets.txt'), targets.join('\n') + '\n');
 console.log(`targets: ${targets.length} of ${valid.length} valid words (${valid.length - targets.length} excluded as plurals)`);

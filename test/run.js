@@ -2,7 +2,7 @@
 process.env.DUELLE_TEST = '1';
 const assert = require('assert');
 const WebSocket = require('ws');
-const { evaluate, isValidWord, isValidTarget, ANSWERS, WORDS, TARGETS } = require('../lib/game');
+const { evaluate, isValidWord, isValidTarget, ANSWERS, WORDS, TARGETS, LISTS } = require('../lib/game');
 const { server } = require('../server');
 
 // ---- scoring (duplicate letters are the classic bug) ----
@@ -25,8 +25,21 @@ assert.ok(isValidWord('xylem') && isValidTarget('xylem'), 'non-answer singulars 
 assert.ok(isValidTarget('china') && isValidTarget('chaos') && isValidTarget('bliss') && isValidTarget('lotus'));
 assert.ok(ANSWERS.every((w) => TARGETS.has(w)), 'every answer is a legal target');
 assert.ok([...TARGETS].every((w) => WORDS.has(w)), 'every target is a legal guess');
-assert.ok([...TARGETS].filter((w) => w.endsWith('s') && !w.endsWith('ss') && !ANSWERS.includes(w)).length <= 20, 'only the small singular allowlist may end in s');
+assert.ok(isValidTarget('lotus') && isValidTarget('nexus') && isValidTarget('bonus'), 'singulars ending in s can be set');
+assert.ok(!isValidTarget('boxes') && !isValidTarget('cries') && !isValidTarget('cats'), 'plurals (s, es, ies) cannot');
 console.log('ok  guess list vs target list: plurals guessable, never settable');
+
+// ---- 6-letter lists ----
+const L6 = LISTS[6];
+assert.ok(L6.words.size > 15000 && L6.answers.length > 2000);
+assert.strictEqual(evaluate('rictus', 'cactus'), 'aacccc');
+assert.strictEqual(evaluate('banana', 'ananas'), 'appppp');
+assert.ok(isValidWord('rictus') && isValidTarget('rictus', 6), 'niche singulars are guessable and settable');
+assert.ok(isValidWord('plants') && !isValidTarget('plants'), 'plants -> plant is a plural');
+assert.ok(!isValidTarget('cities') && !isValidTarget('boxing', 5) && !isValidWord('crane', 6), 'length is enforced');
+assert.ok(isValidTarget('status') && isValidTarget('canvas') && isValidTarget('always'));
+assert.ok(L6.answers.every((w) => L6.targets.has(w)) && [...L6.targets].every((w) => L6.words.has(w)));
+console.log('ok  6-letter lists: niche words in, plurals out, everyday words are settable');
 
 // ---- two-player flow over real websockets ----
 function client(port, room, id, name) {
@@ -237,6 +250,62 @@ async function pair(port, room, wordA, wordB) {
     const lobby = await H.until((s) => s.phase === 'lobby'); // the bot accepts rematches
     assert.strictEqual(lobby.scores.opp + lobby.scores.you + lobby.scores.draws, 1);
     console.log(`ok  bot opponent: seated, picks a word, plays ${rounds} rounds from colours alone, accepts a rematch`);
+  }
+
+  // --- 6-letter setting ---
+  {
+    const A = await client(port, 'SIXL', 'sixlAAAAAAAA', 'Alice');
+    const B = await client(port, 'SIXL', 'sixlBBBBBBBB', 'Bob');
+    await A.until((s) => s.opp);
+    assert.strictEqual(A.state.settings.len, 5, 'default is 5 letters');
+    A.send({ type: 'setWord', word: 'crane' });
+    await A.until((s) => s.you.hasWord);
+    A.send({ type: 'setLength', len: 7 }); // not a choice
+    A.send({ type: 'setLength', len: 6 });
+    const s6 = await B.until((s) => s.settings.len === 6);
+    assert.strictEqual(A.state.you.hasWord, false, 'switching length clears secret words');
+    B.send({ type: 'setWord', word: 'crane' });
+    await sleep(60);
+    assert.ok(B.errors.includes('invalid_word'), '5-letter word refused in 6-letter mode');
+    A.send({ type: 'setWord', word: 'rictus' });
+    B.send({ type: 'setWord', word: 'garden' });
+    await A.until((s) => s.phase === 'playing');
+    A.send({ type: 'setLength', len: 5 }); // locked once the game starts
+    A.send({ type: 'guess', word: 'garble' });
+    B.send({ type: 'guess', word: 'cactus' });
+    const r = await A.until((s) => s.round === 2);
+    assert.strictEqual(r.settings.len, 6);
+    assert.strictEqual(r.myGuesses[0].m, evaluate('garble', 'garden'));
+    assert.strictEqual(r.oppGuesses[0].m, evaluate('cactus', 'garden'), "Bob's guess is coloured for Alice's word");
+    A.send({ type: 'guess', word: 'garden' });
+    B.send({ type: 'guess', word: 'rictus' });
+    const f = await A.until((s) => s.phase === 'finished');
+    assert.strictEqual(f.result.reason, 'both');
+    console.log('ok  6-letter setting: switching clears words, lengths enforced, game plays through');
+  }
+
+  // --- bot plays 6 letters ---
+  {
+    const res = await fetch(`http://localhost:${port}/api/rooms?bot=1`, { method: 'POST' });
+    const { code } = await res.json();
+    const H = await client(port, code, 'humansix-1', 'Hayden');
+    await H.until((s) => s.opp);
+    H.send({ type: 'setLength', len: 6 });
+    await H.until((s) => s.settings.len === 6);
+    H.send({ type: 'setWord', word: 'rictus' });
+    await H.until((s) => s.phase === 'playing');
+    let rounds = 0;
+    while (H.state.phase === 'playing' && rounds < 60) {
+      const target = H.state.round;
+      const w = [...L6.answers][(rounds * 37) % L6.answers.length];
+      if (H.state.myGuesses.some((g) => g.w === w)) { rounds++; continue; }
+      H.send({ type: 'guess', word: w });
+      await H.until((s) => s.round > target || s.phase !== 'playing');
+      rounds++;
+    }
+    assert.strictEqual(H.state.phase, 'finished', 'bot should crack a 6-letter word');
+    assert.ok(H.state.oppGuesses.every((g) => !g.w || g.w.length === 6));
+    console.log(`ok  bot plays 6-letter words and cracks "rictus" in ${rounds} rounds`);
   }
 
   // --- reconnect keeps the seat ---

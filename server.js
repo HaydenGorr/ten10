@@ -4,7 +4,7 @@ const path = require('path');
 const express = require('express');
 const compression = require('compression');
 const { WebSocketServer } = require('ws');
-const { WORDS, ANSWERS, isValidWord, isValidTarget, evaluate } = require('./lib/game');
+const { LENGTHS, LISTS, isValidWord, isValidTarget, evaluate } = require('./lib/game');
 const battleships = require('./lib/battleships');
 
 const PORT = process.env.PORT || 3000;
@@ -44,7 +44,7 @@ function makeRoom(code) {
   return {
     code,
     players: [],
-    settings: { timer: DEFAULT_TIMER },
+    settings: { timer: DEFAULT_TIMER, len: 5 }, // len = letters per word (5 or 6)
     draws: 0,
     phase: 'lobby', // lobby | countdown | playing | finished
     startsAt: null, // countdown end
@@ -66,7 +66,7 @@ function viewFor(room, p) {
   const target = o && o.word; // the word p is trying to guess
   // Every revealed guess (mine and theirs) is coloured against p's own target,
   // so each reveal tells p something useful.
-  const colour = (w) => (target && w ? evaluate(w, target) : 'aaaaa');
+  const colour = (w) => (target && w ? evaluate(w, target) : 'a'.repeat(room.settings.len));
   const finished = room.phase === 'finished';
   const view = {
     type: 'state',
@@ -223,14 +223,17 @@ function addBot(room) {
   room.botKey = null;
 }
 
-function botPick(b, human) {
+const BOT_OPENER = { 5: 'slate', 6: 'arisen' };
+
+function botPick(b, human, len) {
+  const { answers, targets } = LISTS[len];
   const target = human.word;
   const seen = [...b.guesses, ...human.guesses].filter(Boolean).map((g) => [g, evaluate(g, target)]);
   const mine = new Set(b.guesses);
   const ok = (c) => !mine.has(c) && seen.every(([g, m]) => evaluate(g, c) === m);
-  let pool = ANSWERS.filter(ok);
-  if (!pool.length) pool = [...WORDS].filter((c) => isValidTarget(c) && ok(c));
-  return b.guesses.length === 0 ? 'slate' : rand(pool);
+  let pool = answers.filter(ok);
+  if (!pool.length) pool = [...targets].filter(ok);
+  return b.guesses.length === 0 ? BOT_OPENER[len] : rand(pool);
 }
 
 function botAct(room) {
@@ -244,7 +247,7 @@ function botAct(room) {
     setTimeout(() => {
       room.botKey = null;
       if (room.phase !== 'lobby' || b.word) return;
-      b.word = rand(ANSWERS);
+      b.word = rand(LISTS[room.settings.len].answers);
       broadcast(room);
       maybeStart(room);
     }, wait(1500 + Math.random() * 2000));
@@ -256,7 +259,7 @@ function botAct(room) {
     const delay = Math.min(wait((b.guesses.length ? 4000 : 6000) + Math.random() * 9000), t);
     setTimeout(() => {
       if (room.phase !== 'playing' || b.pending || b.guesses.length !== Number(key.slice(1))) return;
-      b.pending = botPick(b, human);
+      b.pending = botPick(b, human, room.settings.len);
       if (human.pending) resolveRound(room, false);
       else broadcast(room);
     }, delay);
@@ -324,11 +327,21 @@ function handle(ws, ctx, msg) {
       return broadcast(room);
     }
 
+    case 'setLength': {
+      // switching word length clears both secret words: they no longer fit
+      const len = Number(msg.len);
+      if (room.phase !== 'lobby' || !LENGTHS.includes(len) || room.settings.len === len) return;
+      room.settings.len = len;
+      for (const x of room.players) x.word = null;
+      room.botKey = null;
+      return broadcast(room);
+    }
+
     case 'setWord': {
       if (room.phase !== 'lobby') return;
       const w = String(msg.word || '').toLowerCase();
-      if (!isValidWord(w)) return send(ws, { type: 'error', code: 'invalid_word' });
-      if (!isValidTarget(w)) return send(ws, { type: 'error', code: 'invalid_target' }); // plurals can be guessed but never set
+      if (!isValidWord(w, room.settings.len)) return send(ws, { type: 'error', code: 'invalid_word' });
+      if (!isValidTarget(w, room.settings.len)) return send(ws, { type: 'error', code: 'invalid_target' }); // plurals can be guessed but never set
       p.word = w;
       broadcast(room);
       return maybeStart(room);
@@ -345,7 +358,7 @@ function handle(ws, ctx, msg) {
       const o = other(room, p);
       if (!o || !o.word) return;
       const w = String(msg.word || '').toLowerCase();
-      if (!isValidWord(w)) return send(ws, { type: 'error', code: 'invalid_guess' });
+      if (!isValidWord(w, room.settings.len)) return send(ws, { type: 'error', code: 'invalid_guess' });
       if (p.guesses.includes(w)) return send(ws, { type: 'error', code: 'repeat_guess' });
       if (room.endsAt && Date.now() > room.endsAt + GRACE_MS) return; // the clock is authoritative
       p.pending = w;
