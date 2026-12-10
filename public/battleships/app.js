@@ -56,7 +56,7 @@
   const modal = document.getElementById('modal');
   function askName(first) {
     return new Promise((resolve) => {
-      const input = h('input', { class: 'input', maxlength: 16, value: myName || '', placeholder: 'Hayden, Rachel', autocomplete: 'off', spellcheck: 'false', 'aria-label': 'Your name' });
+      const input = h('input', { class: 'input', maxlength: 16, value: myName || '', autocomplete: 'off', spellcheck: 'false', 'aria-label': 'Your name' });
       const close = () => { modal.replaceChildren(); resolve(myName); };
       const save = () => {
         const v = input.value.replace(/[<>]/g, '').trim().slice(0, 16);
