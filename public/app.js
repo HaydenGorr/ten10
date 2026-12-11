@@ -83,7 +83,18 @@
     myId = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now()).replace(/[^A-Za-z0-9-]/g, '');
     store.set(K.id, myId);
   }
-  let myName = store.get(K.name, '');
+  // Who you are (Hayden or Rachel) lives in the site cookie; /api/me reads it.
+  const PEOPLE = { hayden: 'Hayden', rachel: 'Rachel' };
+  let myWho = null;
+  let myName = '';
+  const otherName = () => (myWho === 'rachel' ? PEOPLE.hayden : myWho === 'hayden' ? PEOPLE.rachel : 'your opponent');
+  async function setWho(who) {
+    const r = await fetch('/api/me', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ who }) });
+    if (!r.ok) throw new Error('could not save');
+    myWho = who;
+    myName = PEOPLE[who];
+    store.set(K.name, myName);
+  }
   let myWords = store.get(K.words, []);
   // Every word you lock in for an opponent lands here (most recent first), whether or not it is in your list.
   let myHistory = store.get(K.history, []).filter((x) => x && typeof x.w === 'string');
@@ -141,47 +152,35 @@
     return close;
   }
 
-  function askName({ first = false } = {}) {
-    return new Promise((resolve) => {
-      let done = false;
-      openModal(
-        (close) => {
-          const input = h('input', { class: 'input', maxlength: 16, value: myName || '', autocomplete: 'off', spellcheck: 'false' });
-          const save = () => {
-            const v = input.value.replace(/[<>]/g, '').trim().slice(0, 16);
-            if (!v) return input.focus();
-            myName = v;
-            store.set(K.name, v);
-            done = true;
-            close();
-            resolve(v);
-          };
-          input.addEventListener('keydown', (e) => e.key === 'Enter' && save());
-          setTimeout(() => { input.focus(); input.select(); }, 50);
-          return [
-            h('h2', {}, first ? 'What should we call you?' : 'Your name'),
-            h('div', { class: 'join', style: 'margin:0' }, input, h('button', { class: 'btn primary', onclick: save }, first ? "Let's go" : 'Save')),
-          ];
-        },
-        { dismissable: !first, onClose: () => { if (!done) resolve(myName); } }
-      );
+  // Load who you are; if the site could not guess, ask once (Hayden or Rachel).
+  async function ensureWho() {
+    try {
+      const me = await (await fetch('/api/me', { cache: 'no-store' })).json();
+      if (me.who) { myWho = me.who; myName = me.name; store.set(K.name, myName); return; }
+    } catch {}
+    await new Promise((resolve) => {
+      openModal((close) => {
+        const choose = (who) => async () => { try { await setWho(who); close(); resolve(); } catch { toast('Could not save, try again'); } };
+        return [
+          h('h2', {}, 'Who’s playing?'),
+          h('div', { class: 'row-btns' }, h('button', { class: 'btn primary', onclick: choose('hayden') }, 'Hayden'), h('button', { class: 'btn primary', onclick: choose('rachel') }, 'Rachel')),
+        ];
+      }, { dismissable: false });
     });
   }
 
   /* ---------- word list manager (profile) ---------- */
   function openProfile(onChange) {
     openModal((close) => {
-      const nameIn = h('input', { class: 'input', maxlength: 16, value: myName, autocomplete: 'off', spellcheck: 'false' });
-      const saveName = () => {
-        const v = nameIn.value.replace(/[<>]/g, '').trim().slice(0, 16);
-        if (!v || v === myName) return;
-        myName = v;
-        store.set(K.name, v);
-        onChange && onChange('name');
-      };
-      nameIn.addEventListener('change', saveName);
-      nameIn.addEventListener('blur', saveName);
-      nameIn.addEventListener('keydown', (e) => e.key === 'Enter' && (saveName(), nameIn.blur()));
+      // you are Hayden or Rachel; the switch is for when the location guess got it wrong
+      const other = myWho === 'rachel' ? 'hayden' : 'rachel';
+      const nameIn = h('div', { class: 'row-btns', style: 'align-items:center;justify-content:space-between' },
+        h('b', { style: 'font-size:18px' }, myName),
+        h('button', { class: 'btn small', onclick: async () => {
+          try { await setWho(other); } catch { return toast('Could not switch, try again'); }
+          // games take your name when you join, so start this page again as the other person
+          location.reload();
+        } }, `I’m ${PEOPLE[other]}`));
 
       const msg = h('div', { class: 'msg' });
       const addIn = h('input', { class: 'input word-in', maxlength: 6, placeholder: 'crane', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', enterkeyhint: 'done' });
@@ -248,8 +247,8 @@
       renderHist();
       return [
         h('h2', {}, 'You', h('button', { class: 'iconbtn', onclick: close, 'aria-label': 'Close' }, icon('x'))),
-        h('div', { class: 'label-sm', style: 'margin-top:0' }, 'Name'),
-        h('div', { class: 'field' }, nameIn),
+        h('div', { class: 'label-sm', style: 'margin-top:0' }, 'Playing as'),
+        nameIn,
         h('div', { class: 'label-sm' }, 'My words ', count),
         h('div', { class: 'join', style: 'margin:0' }, addIn, addBtn),
         msg,
@@ -303,23 +302,8 @@
     }).join('') + '</svg>';
 
   async function home() {
-    document.title = 'Games';
-    if (!myName) await askName({ first: true });
-    const codeIn = h('input', { class: 'input code-in', placeholder: 'CODE', maxlength: 8, autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', 'aria-label': 'Game code' });
-    const joinBtn = h('button', { class: 'btn', style: 'height:46px', onclick: () => go() }, 'Join');
-    // one box for every game: ask the server which game the code belongs to
-    const go = async () => {
-      const c = codeIn.value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
-      if (c.length < 4) return toast('Enter the 4-letter game code');
-      joinBtn.disabled = true;
-      try {
-        const r = await fetch('/api/lookup/' + c);
-        if (r.status === 404) { toast('No game with that code'); joinBtn.disabled = false; return; }
-        const { path } = await r.json();
-        location.href = path;
-      } catch { toast('Could not reach the server, try again'); joinBtn.disabled = false; }
-    };
-    codeIn.addEventListener('keydown', (e) => e.key === 'Enter' && go());
+    document.title = 'Dancing Dog';
+    await ensureWho();
     const start = async (btn, url, prefix) => {
       btn.disabled = true;
       try {
@@ -329,11 +313,25 @@
         location.href = prefix + code;
       } catch { toast('Could not create a game, try again'); btn.disabled = false; }
     };
-    const wStart = h('button', { class: 'btn primary', onclick: () => start(wStart, '/api/rooms', '/r/') }, 'Start a game');
+    // both of you land in the same standing game, so there is nothing to share
+    const wStart = h('a', { class: 'btn primary', href: '/wordle' }, 'Play');
     const wBot = h('button', { class: 'btn', onclick: () => start(wBot, '/api/rooms?bot=1', '/r/') }, '🤖 Play the bot');
-    const bStart = h('button', { class: 'btn primary', onclick: () => start(bStart, '/api/battleships', '/b/') }, 'Start a game');
+    const bStart = h('a', { class: 'btn primary', href: '/battleships' }, 'Play');
     const nameLabel = h('span', { class: 'who' }, myName);
     const greet = h('h1', {}, `Hi ${myName}`);
+    // a little "Rachel is here" line on each game card
+    const here = { wordle: h('div', { class: 'status', style: 'margin:8px 0 0;justify-content:flex-start' }), battleships: h('div', { class: 'status', style: 'margin:8px 0 0;justify-content:flex-start' }) };
+    const pollPresence = async () => {
+      if (!document.body.contains(greet)) return;
+      try {
+        const p = await (await fetch('/api/presence', { cache: 'no-store' })).json();
+        for (const g of Object.keys(here)) {
+          const on = (p[g] || []).includes(otherName());
+          here[g].replaceChildren(h('span', { class: 'dot' + (on ? ' on' : '') }), on ? `${otherName()} is here` : `${otherName()} isn’t here yet`);
+        }
+      } catch {}
+      setTimeout(pollPresence, document.hidden ? 15000 : 4000);
+    };
     app.replaceChildren(
       h('div', { class: 'shell' },
         h('div', { class: 'top' },
@@ -341,33 +339,30 @@
           h('div', { class: 'spacer' }),
           h('button', { class: 'iconbtn', 'aria-label': 'Your name and word list', onclick: () => openProfile((what) => { if (what === 'name') { nameLabel.textContent = myName; greet.textContent = `Hi ${myName}`; } }) }, icon('user'), nameLabel)),
         h('div', { class: 'home' },
-          h('div', { class: 'hello' }, greet, h('p', {}, 'Pick a game, then send the link to a friend.')),
+          h('div', { class: 'hello' }, greet, h('p', {}, `Pick a game. You and ${otherName()} are put in the same game automatically.`)),
           h('section', { class: 'card game' },
             h('div', { class: 'game-head' },
               h('div', { class: 'logo mini', 'aria-hidden': 'true' }, h('div', { class: 'logo-row' }, [...'wordle'].map((l, i) => h('div', { class: 'tile ' + 'cacpac'[i], style: `--i:${i}` }, l)))),
               h('div', {}, h('h2', {}, 'Wordle'), h('p', {}, 'Set a secret word for your friend, then race to crack theirs.'))),
-            h('div', { class: 'game-actions' }, wStart, wBot)),
+            h('div', { class: 'game-actions' }, wStart, wBot), here.wordle),
           h('section', { class: 'card game' },
             h('div', { class: 'game-head' },
               h('div', { class: 'art', html: BS_ART }),
               h('div', {}, h('h2', {}, 'Battleships'), h('p', {}, 'Hide your fleet, then take turns firing. Sink all five ships to win.'))),
-            h('div', { class: 'game-actions' }, bStart)),
-          h('section', { class: 'card' },
-            h('div', { class: 'label-sm', style: 'margin-top:0' }, 'Join a friend'),
-            h('div', { class: 'join', style: 'margin:0' }, codeIn, joinBtn))
+            h('div', { class: 'game-actions' }, bStart), here.battleships)
         )
       )
     );
+    pollPresence();
     loadWords().catch(() => {});
   }
 
   /* ================= room ================= */
   async function room(code) {
-    document.title = `Wordle · ${code}`;
-    if (!myName) await askName({ first: true });
+    document.title = 'Wordle';
+    await ensureWho();
     try { await loadWords(); } catch { app.replaceChildren(h('div', { class: 'shell' }, h('div', { class: 'stage' }, h('div', { class: 'card' }, h('h2', {}, 'Could not load the word list'), h('p', {}, 'Please check your connection and reload.'))))); return; }
 
-    const link = `${location.origin}/r/${code}`;
     const MIN_ROWS = 6; // rows shown before the board starts to grow and scroll
     let S = null; // latest server state
     let offset = 0; // serverNow - clientNow
@@ -612,13 +607,12 @@
           h('span', { class: 'nm' }, 'You'), h('span', { class: 'n' }, s.scores.you), h('span', { class: 'sep' }, '–'), h('span', { class: 'n' }, s.scores.opp), h('span', { class: 'nm' }, s.opp.name)));
         bits.push(h('div', { class: 'spacer' }));
       }
-      bits.push(h('button', { class: 'iconbtn', title: 'Copy invite link', onclick: async () => { toast((await copyText(link)) ? 'Link copied' : link); } }, icon('copy'), h('span', { class: 'code' }, code)));
       bits.push(h('button', { class: 'iconbtn', 'aria-label': 'Your name, word list and history', onclick: () => openProfile(() => { send({ type: 'setName', name: myName }); render(); }) }, icon('user')));
       headerEl.replaceChildren(...bits);
     }
 
     /* ----- stage renderers ----- */
-    function oppName() { return S && S.opp ? S.opp.name : 'your opponent'; }
+    function oppName() { return S && S.opp ? S.opp.name : otherName(); }
 
     function wordTiles(word, cls = '') {
       return [...word.padEnd(LEN).slice(0, LEN)].map((ch) => h('div', { class: 'tile ' + (ch.trim() ? 'filled ' : '') + cls }, ch.trim()));
@@ -629,16 +623,7 @@
       const wrap = h('div', { class: 'lobby' });
 
       if (!s.opp) {
-        const doCopy = async () => toast((await copyText(link)) ? 'Link copied' : link);
-        wrap.append(
-          h('div', { class: 'card', style: 'padding:14px 16px' },
-            h('h2', { style: 'font-size:17px' }, 'Invite your opponent'),
-            h('div', { class: 'linkbox' }, h('span', {}, link.replace(/^https?:\/\//, '')),
-              h('button', { class: 'btn small primary', onclick: doCopy }, icon('copy'), 'Copy'),
-              navigator.share ? h('button', { class: 'btn small', 'aria-label': 'Share', onclick: () => navigator.share({ title: 'Wordle', text: `${myName} challenges you to a word duel!`, url: link }).catch(() => {}) }, icon('share')) : null
-            )
-          )
-        );
+        wrap.append(h('div', { class: 'status', style: 'margin-top:0' }, h('span', { class: 'dot' }), `${otherName()} joins as soon as they open Wordle`));
       }
 
       const oppOn = s.opp && s.opp.online;
@@ -675,7 +660,7 @@
             h('button', { class: 'btn small', onclick: () => send({ type: 'clearWord' }) }, 'Change word'),
             h('button', { class: 'btn small', disabled: inList, onclick: () => { myWords.push(s.you.word); store.set(K.words, myWords); toast('Saved to your list'); renderStage(); } }, inList ? '★ In my list' : '☆ Save to my list')
           ),
-          h('div', { class: 'status' }, h('div', { class: 'spin' }), !s.opp ? 'Waiting for your opponent to join…' : !oppOn ? `${s.opp.name} stepped away. They can rejoin with the link.` : s.opp.hasWord ? 'Starting…' : `Waiting for ${s.opp.name} to pick a word…`)
+          h('div', { class: 'status' }, h('div', { class: 'spin' }), !s.opp ? `Waiting for ${otherName()} to open Wordle…` : !oppOn ? `${s.opp.name} stepped away. They’ll be back when they open Wordle.` : s.opp.hasWord ? 'Starting…' : `Waiting for ${s.opp.name} to pick a word…`)
         );
       }
       wrap.append(wordCard);
@@ -873,6 +858,7 @@
 
   /* ================= boot ================= */
   const m = location.pathname.match(/^\/r\/([A-Za-z0-9]{4,8})\/?$/);
-  if (m) room(m[1].toUpperCase());
+  if (/^\/wordle\/?$/.test(location.pathname)) room('WORDLE');
+  else if (m) room(m[1].toUpperCase());
   else home();
 })();

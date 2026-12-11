@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="theme-color" content="#13112b" />
+  <title>Dancing Dog</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800&display=swap" rel="stylesheet" />
+  <style>
+    :root { --bg: #13112b; --bg2: #1b1840; --text: #f5f4ff; --muted: #a9a6cf; --edge: rgba(255,255,255,.13); --card: rgba(255,255,255,.065); --grad: linear-gradient(135deg,#8b5cf6,#ec4899); --red: #ff6b81; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; }
+    body { font-family: 'Outfit', ui-rounded, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; color: var(--text); background: radial-gradient(120% 90% at 50% 0%, var(--bg2), var(--bg) 70%); display: grid; place-items: center; padding: 20px; -webkit-font-smoothing: antialiased; }
+    .card { width: 100%; max-width: 380px; background: var(--card); border: 1px solid var(--edge); border-radius: 22px; padding: 26px 22px; text-align: center; backdrop-filter: blur(12px); }
+    .dog { font-size: 46px; line-height: 1; margin-bottom: 8px; display: inline-block; animation: bop 1.2s ease-in-out infinite alternate; }
+    @keyframes bop { to { transform: rotate(-12deg) translateY(-4px); } }
+    h1 { margin: 0 0 4px; font-size: 24px; font-weight: 800; letter-spacing: -.02em; }
+    p { margin: 0 0 18px; color: var(--muted); }
+    input { width: 100%; height: 50px; border-radius: 14px; border: 1px solid var(--edge); background: rgba(0,0,0,.25); color: var(--text); font: inherit; font-size: 18px; text-align: center; outline: none; }
+    input:focus { border-color: #8b5cf6; }
+    button { font: inherit; font-weight: 700; color: #fff; border: 0; cursor: pointer; width: 100%; height: 50px; border-radius: 14px; background: var(--grad); margin-top: 10px; font-size: 17px; }
+    button.ghost { background: transparent; border: 1px solid var(--edge); color: var(--text); font-weight: 600; }
+    button:disabled { opacity: .6; cursor: default; }
+    .err { color: var(--red); min-height: 22px; margin: 8px 0 0; font-size: 15px; }
+    .shake { animation: shake .35s; }
+    @keyframes shake { 20%, 60% { transform: translateX(-8px); } 40%, 80% { transform: translateX(8px); } }
+    .small { font-size: 13px; margin: 14px 0 0; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <div class="dog" aria-hidden="true">🐶</div>
+    <form id="ask">
+      <h1>Name the hottest spice</h1>
+      <p>Answer to come in.</p>
+      <input id="answer" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Your answer" autofocus />
+      <div class="err" id="err" aria-live="polite"></div>
+      <button type="submit" id="go">Let me in</button>
+    </form>
+    <div id="who" hidden>
+      <h1 id="hello"></h1>
+      <p id="why"></p>
+      <div id="buttons"></div>
+    </div>
+  </main>
+  <script>
+    (() => {
+      const $ = (id) => document.getElementById(id);
+      const people = { hayden: 'Hayden', rachel: 'Rachel' };
+      const enter = () => location.reload();
+      async function pick(who) {
+        await fetch('/api/me', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ who }) });
+        enter();
+      }
+      const btn = (label, cls, fn) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; if (cls) b.className = cls; b.onclick = fn; return b; };
+      function showWho(r) {
+        $('ask').hidden = true;
+        $('who').hidden = false;
+        const box = $('buttons');
+        if (r.who) {
+          const other = r.who === 'hayden' ? 'rachel' : 'hayden';
+          $('hello').textContent = `Hi ${people[r.who]}! 👋`;
+          $('why').textContent = 'Is that right? You can change this later from the home page.';
+          box.append(btn(`Yes, I'm ${people[r.who]}`, '', enter), btn(`No, I'm ${people[other]}`, 'ghost', () => pick(other)));
+        } else {
+          $('hello').textContent = 'Who are you?';
+          $('why').textContent = 'Couldn’t tell from your location.';
+          box.append(btn("I'm Hayden", '', () => pick('hayden')), btn("I'm Rachel", '', () => pick('rachel')));
+        }
+      }
+      $('ask').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const answer = $('answer').value;
+        if (!answer.trim()) return $('answer').focus();
+        $('go').disabled = true;
+        $('err').textContent = '';
+        try {
+          const res = await fetch('/api/gate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ answer }) });
+          const r = await res.json().catch(() => ({}));
+          if (r.ok) return showWho(r);
+          $('err').textContent = res.status === 429 ? 'Too many tries. Have a little rest.' : 'Nope. Think spicier.';
+          const card = document.querySelector('.card');
+          card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake');
+          $('answer').select();
+        } catch {
+          $('err').textContent = 'Couldn’t reach the server. Try again.';
+        }
+        $('go').disabled = false;
+      });
+    })();
+  </script>
+</body>
+</html>

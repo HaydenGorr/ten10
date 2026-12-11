@@ -47,37 +47,50 @@
     myId = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now()).replace(/[^A-Za-z0-9-]/g, '');
     store.set('duelle.id', myId);
   }
-  let myName = store.get('duelle.name', '');
+  // Who you are (Hayden or Rachel) lives in the site cookie; /api/me reads it.
+  const PEOPLE = { hayden: 'Hayden', rachel: 'Rachel' };
+  let myWho = null;
+  let myName = '';
   const nameEl = document.getElementById('myname');
   const showName = () => (nameEl.textContent = myName);
-  showName();
-  const oppName = () => (S && S.names && S.names[1]) || 'Opponent';
+  const otherName = () => (myWho === 'rachel' ? PEOPLE.hayden : myWho === 'hayden' ? PEOPLE.rachel : 'your opponent');
+  const oppName = () => (S && S.names && S.names[1]) || otherName();
 
   const modal = document.getElementById('modal');
-  function askName(first) {
-    return new Promise((resolve) => {
-      const input = h('input', { class: 'input', maxlength: 16, value: myName || '', autocomplete: 'off', spellcheck: 'false', 'aria-label': 'Your name' });
-      const close = () => { modal.replaceChildren(); resolve(myName); };
-      const save = () => {
-        const v = input.value.replace(/[<>]/g, '').trim().slice(0, 16);
-        if (!v) return input.focus();
-        myName = v;
-        store.set('duelle.name', v);
-        showName();
-        send({ type: 'setName', name: v });
-        close();
-      };
-      input.addEventListener('keydown', (e) => e.key === 'Enter' && save());
-      const overlay = h('div', { class: 'overlay', onmousedown: (e) => { if (!first && e.target === overlay) close(); } },
+  async function setWho(who) {
+    const r = await fetch('/api/me', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ who }) });
+    if (!r.ok) throw new Error('could not save');
+    myWho = who;
+    myName = PEOPLE[who];
+    store.set('duelle.name', myName);
+    showName();
+  }
+  // Load who you are; if the site could not guess, ask once.
+  async function ensureWho() {
+    try {
+      const me = await (await fetch('/api/me', { cache: 'no-store' })).json();
+      if (me.who) { myWho = me.who; myName = me.name; showName(); return; }
+    } catch {}
+    await new Promise((resolve) => {
+      const choose = (who) => async () => { try { await setWho(who); modal.replaceChildren(); resolve(); } catch { toast('Could not save, try again'); } };
+      modal.replaceChildren(h('div', { class: 'overlay' },
         h('div', { class: 'sheet', role: 'dialog' },
-          h('h2', {}, first ? 'What should we call you?' : 'Your name'),
-          h('p', { class: 'note' }, 'Your name is used in every game on this site.'),
-          h('div', { class: 'linkrow' }, input, h('button', { onclick: save }, first ? 'Let’s go' : 'Save'))));
-      modal.replaceChildren(overlay);
-      setTimeout(() => { input.focus(); input.select(); }, 50);
+          h('h2', {}, 'Who’s playing?'),
+          h('div', { class: 'linkrow' }, h('button', { onclick: choose('hayden') }, 'Hayden'), h('button', { onclick: choose('rachel') }, 'Rachel')))));
     });
   }
-  document.getElementById('me').addEventListener('click', () => askName(false));
+  // the name button: switch person if the location guess got it wrong
+  document.getElementById('me').addEventListener('click', () => {
+    const other = myWho === 'rachel' ? 'hayden' : 'rachel';
+    const close = () => modal.replaceChildren();
+    const overlay = h('div', { class: 'overlay', onmousedown: (e) => { if (e.target === overlay) close(); } },
+      h('div', { class: 'sheet', role: 'dialog' },
+        h('h2', {}, `You’re playing as ${myName}`),
+        h('div', { class: 'linkrow' },
+          h('button', { class: 'ghost', onclick: close }, 'Keep'),
+          h('button', { onclick: async () => { try { await setWho(other); location.reload(); } catch { toast('Could not switch, try again'); } } }, `I’m ${PEOPLE[other]}`))));
+    modal.replaceChildren(overlay);
+  });
 
   function makeBoard(onClick, onHover) {
     const cells = [];
@@ -105,8 +118,9 @@
   }
 
   // ---------- connection ----------
+  // /battleships is the standing game for the two of you; old /b/CODE links still work
   const path = location.pathname.match(/^\/b\/([A-Za-z0-9]{4,8})\/?$/);
-  const roomId = path ? path[1].toUpperCase() : null;
+  const roomId = /^\/battleships\/?$/.test(location.pathname) ? 'BATTLE' : path ? path[1].toUpperCase() : null;
   let ws = null;
   let S = null; // latest server state
   let retry = 0;
@@ -157,23 +171,9 @@
   }
 
   function waitingView() {
-    const link = location.origin + '/b/' + roomId;
-    const input = h('input', { value: link, readonly: true, 'aria-label': 'Game link', onfocus: (e) => e.target.select() });
-    const copy = h('button', {
-      onclick: async () => {
-        try { await navigator.clipboard.writeText(link); toast('Link copied'); }
-        catch { input.select(); document.execCommand && document.execCommand('copy'); toast('Link copied'); }
-      },
-    }, 'Copy');
-    const actions = [h('div', { class: 'linkrow' }, input, copy)];
-    if (navigator.share) {
-      actions.push(h('button', { class: 'ghost', style: 'width:100%', onclick: () => navigator.share({ title: 'Battleships', text: `${myName} challenges you to Battleships!`, url: link }).catch(() => {}) }, 'Share…'));
-    }
     mount('waiting', h('div', { class: 'card' },
-      h('h2', {}, 'Invite your opponent'),
-      h('p', {}, 'Send them this link. The game starts as soon as they open it. Keep this tab open, or come back to the same link later.'),
-      actions,
-      h('p', { class: 'note' }, 'Or they can type the code ', h('b', { class: 'code' }, roomId), ' on the home page.'),
+      h('h2', {}, `Waiting for ${otherName()}`),
+      h('p', {}, `The game starts as soon as ${otherName()} opens Battleships. Keep this tab open, or come back later.`),
       h('p', { class: 'note', style: 'margin-top:14px' }, h('span', { class: 'pulse' }), 'Waiting for opponent…'),
     ));
   }
@@ -309,7 +309,7 @@
     function paint() {
       const occ = new Set(S.myShips.flatMap((s) => cellsOf(s).map(([x, y]) => key(x, y))));
       own.cells.forEach((c, i) => (c.className = 'cell static' + (occ.has(i) ? ' ship' : '')));
-      note.textContent = S.oppConnected ? `Waiting for ${oppName()} to finish placing their fleet…` : `${oppName()} is offline. The game continues when they return to the link.`;
+      note.textContent = S.oppConnected ? `Waiting for ${oppName()} to finish placing their fleet…` : `${oppName()} is offline. The game continues when they come back.`;
     }
     mount('placed', h('div', { class: 'place' },
       h('div', { class: 'boardcol locked' }, own.el),
@@ -425,7 +425,7 @@
         const rb = h('button', { onclick: () => send({ type: 'rematch' }), disabled: S.rematch[0] }, S.rematch[0] ? `Waiting for ${oppName()}…` : 'Rematch');
         overBox.replaceChildren(h('div', { class: 'over ' + (won ? 'win' : 'lose') },
           h('h2', {}, won ? 'Victory' : 'Defeat'),
-          h('p', {}, S.rematch[1] && !S.rematch[0] ? `${oppName()} wants a rematch.` : S.rematch[0] ? 'Rematch requested.' : 'Same link, fresh fleets. The other player starts first.'),
+          h('p', {}, S.rematch[1] && !S.rematch[0] ? `${oppName()} wants a rematch.` : S.rematch[0] ? 'Rematch requested.' : 'Fresh fleets. The other player starts first.'),
           h('div', { class: 'actions' }, rb),
         ));
       }
@@ -457,13 +457,13 @@
       else battleView();
     } else if (ui && ui.refresh) ui.refresh(prev);
     // keep the page title informative when the tab is in the background
-    document.title = S.phase === 'playing' && S.turn === S.you ? 'Your turn · Battleships' : `Battleships · ${roomId}`;
+    document.title = S.phase === 'playing' && S.turn === S.you ? 'Your turn · Battleships' : 'Battleships';
   }
 
   if (!roomId) location.replace('/');
   else {
-    document.title = `Battleships · ${roomId}`;
+    document.title = 'Battleships';
     app.replaceChildren(h('p', { class: 'center note' }, 'Joining…'));
-    (myName ? Promise.resolve() : askName(true)).then(connect);
+    ensureWho().then(connect);
   }
 })();
