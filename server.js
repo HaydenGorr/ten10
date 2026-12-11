@@ -6,6 +6,7 @@ const compression = require('compression');
 const { WebSocketServer } = require('ws');
 const { LENGTHS, LISTS, isValidWord, isValidTarget, evaluate } = require('./lib/game');
 const battleships = require('./lib/battleships');
+const gate = require('./lib/gate');
 
 const PORT = process.env.PORT || 3000;
 const TEST = process.env.DUELLE_TEST === '1';
@@ -17,6 +18,10 @@ const DEFAULT_TIMER = 120;
 const ROOM_TTL_MS = 12 * 60 * 60 * 1000;
 const MAX_ROOMS = 5000;
 const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+// The site is for two people, so each game has one standing room they both land in.
+// (Random 4-letter codes are still used for bot games.)
+const WORDLE_ROOM = 'WORDLE';
+const BATTLE_ROOM = 'BATTLE';
 
 const rooms = new Map();
 
@@ -283,6 +288,7 @@ function handle(ws, ctx, msg) {
 
   if (msg.type === 'join') {
     if (ctx.room) return;
+    if (ctx.identity) msg = { ...msg, ...ctx.identity }; // the cookie says who you are, not the page
     const code = String(msg.room || '').toUpperCase();
     if (!validCode(code) || !validId(msg.id)) return send(ws, { type: 'error', code: 'bad_join' });
     let room = rooms.get(code);
@@ -317,6 +323,7 @@ function handle(ws, ctx, msg) {
 
   switch (msg.type) {
     case 'setName':
+      if (ctx.identity) return;
       p.name = cleanName(msg.name);
       return broadcast(room);
 
@@ -380,8 +387,16 @@ function handle(ws, ctx, msg) {
 
 const app = express();
 app.disable('x-powered-by');
+app.set('trust proxy', true); // Railway's proxy sets X-Forwarded-For / -Proto
 app.use(compression());
 app.get('/healthz', (_req, res) => res.type('text').send('ok'));
+gate.install(app); // everything below needs the cookie
+// who is in each game right now, for the home page
+app.get('/api/presence', (_req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const online = (room) => (room ? room.players.filter((p) => p.ws && !p.bot).map((p) => p.name) : []);
+  res.json({ wordle: online(rooms.get(WORDLE_ROOM)), battleships: online(battleships.rooms.get(BATTLE_ROOM)) });
+});
 app.post('/api/rooms', (_req, res) => {
   if (rooms.size >= MAX_ROOMS) return res.status(503).json({ error: 'busy' });
   const code = newCode();
@@ -419,7 +434,8 @@ const sendPage = (file) => (_req, res) => {
   res.set('Cache-Control', 'no-cache');
   res.sendFile(path.join(__dirname, 'public', file));
 };
-app.get(/^\/r\/[A-Za-z0-9]{4,8}\/?$/, sendPage('index.html'));
+app.get(/^\/(wordle\/?$|r\/[A-Za-z0-9]{4,8}\/?$)/, sendPage('index.html'));
+app.get(/^\/battleships\/?$/, sendPage('battleships/index.html'));
 app.get(/^\/b\/[A-Za-z0-9]{4,8}\/?$/, sendPage('battleships/index.html'));
 app.use((_req, res) => res.redirect('/'));
 
@@ -431,11 +447,19 @@ server.on('upgrade', (req, socket, head) => {
   const { pathname } = new URL(req.url, 'http://x');
   const target = pathname === '/ws' ? wss : pathname === '/bs/ws' ? bsWss : null;
   if (!target) return socket.destroy();
-  target.handleUpgrade(req, socket, head, (ws) => target.emit('connection', ws, req));
+  const identity = gate.identify(req);
+  if (identity === false) {
+    socket.end('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n');
+    return;
+  }
+  target.handleUpgrade(req, socket, head, (ws) => {
+    ws.identity = identity;
+    target.emit('connection', ws, req);
+  });
 });
 
 wss.on('connection', (ws) => {
-  const ctx = { room: null, player: null };
+  const ctx = { room: null, player: null, identity: ws.identity };
   ws.ctx = ctx;
   ws.isAlive = true;
   ws.on('pong', () => (ws.isAlive = true));

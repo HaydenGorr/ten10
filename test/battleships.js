@@ -1,5 +1,6 @@
 'use strict';
 process.env.DUELLE_TEST = '1';
+process.env.DUELLE_GATE = 'off'; // the gate has its own test (test/gate.js)
 const assert = require('assert');
 const WebSocket = require('ws');
 const { server, rooms: wordleRooms, battleships } = require('../server');
