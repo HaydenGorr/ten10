@@ -37,8 +37,6 @@
   };
 
   const ICONS = {
-    copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="3"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>',
-    share: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>',
     user: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>',
     back: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 5H9l-6 7 6 7h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1z"/><path d="m17 9-6 6m0-6 6 6"/></svg>',
     x: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>',
@@ -52,22 +50,6 @@
     const el = h('div', { class: 'toast' }, text);
     $('#toasts').append(el);
     setTimeout(() => el.remove(), 2100);
-  }
-
-  async function copyText(text) {
-    try {
-      await navigator.clipboard.writeText(text);
-      return true;
-    } catch {
-      const ta = h('textarea', { style: 'position:fixed;opacity:0' });
-      ta.value = text;
-      document.body.append(ta);
-      ta.select();
-      let ok = false;
-      try { ok = document.execCommand('copy'); } catch {}
-      ta.remove();
-      return ok;
-    }
   }
 
   const fmt = (ms) => {
@@ -454,7 +436,7 @@
     document.addEventListener('visibilitychange', () => { if (!document.hidden && ws && ws.readyState > 1) connect(); });
 
     function renderFull() {
-      app.replaceChildren(h('div', { class: 'shell' }, h('div', { class: 'stage' }, h('div', { class: 'card', style: 'text-align:center' }, h('h2', {}, 'This game is full'), h('p', {}, 'Two players are already in this room.'), h('a', { class: 'btn primary', href: '/', style: 'margin-top:16px;text-decoration:none' }, 'Start your own')))));
+      app.replaceChildren(h('div', { class: 'shell' }, h('div', { class: 'stage' }, h('div', { class: 'card', style: 'text-align:center' }, h('h2', {}, 'This game is full'), h('p', {}, 'Two players are already in this game.'), h('a', { class: 'btn primary', href: '/', style: 'margin-top:16px;text-decoration:none' }, 'Back to games')))));
     }
 
     /* ----- state handling ----- */
