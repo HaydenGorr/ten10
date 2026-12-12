@@ -10,8 +10,9 @@ const { server } = require('../server');
 
 // ---- the answer ----
 assert.ok(gate.isAnswer('onions') && gate.isAnswer('ONIONS') && gate.isAnswer('  Onions '));
-assert.ok(!gate.isAnswer('onion') && !gate.isAnswer('chilli') && !gate.isAnswer('') && !gate.isAnswer(null));
-console.log('ok  gate: "onions" in any case, nothing else');
+assert.ok(gate.isAnswer('onion') && gate.isAnswer('Onion'));
+assert.ok(!gate.isAnswer('onionss') && !gate.isAnswer('chilli') && !gate.isAnswer('') && !gate.isAnswer(null));
+console.log('ok  gate: "onions" or "onion" in any case, nothing else');
 
 // ---- location guess ----
 const c = (geo) => gate.classify(geo).who;

@@ -339,7 +339,7 @@
           h('div', { class: 'spacer' }),
           h('button', { class: 'iconbtn', 'aria-label': 'Your name and word list', onclick: () => openProfile((what) => { if (what === 'name') { nameLabel.textContent = myName; greet.textContent = `Hi ${myName}`; } }) }, icon('user'), nameLabel)),
         h('div', { class: 'home' },
-          h('div', { class: 'hello' }, greet, h('p', {}, `Pick a game. You and ${otherName()} are put in the same game automatically.`)),
+          h('div', { class: 'hello' }, greet),
           h('section', { class: 'card game' },
             h('div', { class: 'game-head' },
               h('div', { class: 'logo mini', 'aria-hidden': 'true' }, h('div', { class: 'logo-row' }, [...'wordle'].map((l, i) => h('div', { class: 'tile ' + 'cacpac'[i], style: `--i:${i}` }, l)))),
