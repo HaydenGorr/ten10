@@ -430,12 +430,18 @@ app.use(
     },
   })
 );
+// three.js for the Monopoly board, straight from node_modules (no bundler)
+const threeDir = path.join(__dirname, 'node_modules', 'three');
+const cacheDay = { setHeaders: (res) => res.setHeader('Cache-Control', 'public, max-age=86400') };
+app.use('/vendor/three/build', express.static(path.join(threeDir, 'build'), cacheDay));
+app.use('/vendor/three/jsm', express.static(path.join(threeDir, 'examples', 'jsm'), cacheDay));
 const sendPage = (file) => (_req, res) => {
   res.set('Cache-Control', 'no-cache');
   res.sendFile(path.join(__dirname, 'public', file));
 };
 app.get(/^\/(wordle\/?$|r\/[A-Za-z0-9]{4,8}\/?$)/, sendPage('index.html'));
 app.get(/^\/battleships\/?$/, sendPage('battleships/index.html'));
+app.get(/^\/monopoly\/?$/, sendPage('monopoly/index.html'));
 app.get(/^\/b\/[A-Za-z0-9]{4,8}\/?$/, sendPage('battleships/index.html'));
 app.use((_req, res) => res.redirect('/'));
 
