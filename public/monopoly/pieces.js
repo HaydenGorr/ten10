@@ -12,7 +12,8 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
-export const TOKENS = ['heart', 'teacup', 'rocket', 'crown'];
+// Hayden's own designs first; the four metal ones stay available as spares.
+export const TOKENS = ['card', 'bowl', 'pills', 'heart', 'teacup', 'rocket', 'crown'];
 
 /* ---------- materials ---------- */
 
@@ -22,7 +23,7 @@ const METALS = {
   rose: { color: 0xeaa58f, roughness: 0.22 },
   gunmetal: { color: 0x8c949c, roughness: 0.28 },
 };
-const TOKEN_METAL = { heart: 'rose', teacup: 'silver', rocket: 'gunmetal', crown: 'gold' };
+const TOKEN_METAL = { heart: 'rose', teacup: 'silver', rocket: 'gunmetal', crown: 'gold', card: 'silver', bowl: 'silver', pills: 'silver' };
 
 function metal(name) {
   const m = METALS[name] || METALS.silver;
@@ -172,7 +173,182 @@ function crown(mat) {
   return parts;
 }
 
-const BUILDERS = { heart, teacup, rocket, crown };
+/* ---------- Hayden's designs ---------- */
+
+function canvasTexture(w, h, paint) {
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  paint(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
+}
+
+function roundedRect(w, h, r) {
+  const s = new THREE.Shape(), x = -w / 2, y = -h / 2;
+  s.moveTo(x + r, y);
+  s.lineTo(x + w - r, y); s.quadraticCurveTo(x + w, y, x + w, y + r);
+  s.lineTo(x + w, y + h - r); s.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  s.lineTo(x + r, y + h); s.quadraticCurveTo(x, y + h, x, y + h - r);
+  s.lineTo(x, y + r); s.quadraticCurveTo(x, y, x + r, y);
+  return s;
+}
+
+function star(ctx, cx, cy, ro, ri, n) {
+  ctx.beginPath();
+  for (let i = 0; i < n * 2; i++) {
+    const a = (i / (n * 2)) * Math.PI * 2 - Math.PI / 2, r = i % 2 ? ri : ro;
+    ctx.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+  }
+  ctx.closePath();
+}
+
+// An ID-style card standing upright in a little silver stand.
+function card(mat) {
+  const W = 0.68, H = W / 1.586, T = 0.016, R = 0.05;
+  const shape = roundedRect(W, H, R);
+  const body = new THREE.Mesh(
+    new THREE.ExtrudeGeometry(shape, { depth: T, bevelEnabled: true, bevelThickness: 0.004, bevelSize: 0.004, bevelSegments: 2, curveSegments: 12 }),
+    new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.35, clearcoat: 1, clearcoatRoughness: 0.1 })
+  );
+  body.geometry.translate(0, 0, -T / 2);
+
+  const face = (tex, z, flip) => {
+    const g = new THREE.ShapeGeometry(shape, 12);
+    const uv = g.attributes.uv, pos = g.attributes.position;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, (pos.getX(i) + W / 2) / W, (pos.getY(i) + H / 2) / H);
+    const m = new THREE.Mesh(g, new THREE.MeshPhysicalMaterial({ map: tex, roughness: 0.45, clearcoat: 0.5, clearcoatRoughness: 0.1, envMapIntensity: 0.6 }));
+    m.position.z = z;
+    if (flip) m.rotation.y = Math.PI;
+    return m;
+  };
+  const front = canvasTexture(1024, 646, (ctx, w, h) => {
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h);
+    // big blue disc bleeding off the top right
+    const g = ctx.createLinearGradient(w * 0.45, h * 0.75, w, 0);
+    g.addColorStop(0, '#0b1f8f'); g.addColorStop(0.55, '#1f5fd6'); g.addColorStop(1, '#38c8f5');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(w * 0.8, h * 0.2, w * 0.36, 0, Math.PI * 2); ctx.fill();
+    const navy = '#1b1f9c';
+    // emblem: an eight-point star with a ring
+    ctx.fillStyle = navy; star(ctx, w * 0.12, h * 0.25, 82, 52, 8); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(w * 0.12, h * 0.25, 40, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = navy; ctx.beginPath(); ctx.arc(w * 0.12, h * 0.25, 28, 0, Math.PI * 2); ctx.fill();
+    ctx.font = '900 64px system-ui, Arial, sans-serif';
+    ctx.textBaseline = 'middle';
+    ['BLUE', 'LIGHT', 'CARD'].forEach((t, i) => ctx.fillText(t, w * 0.225, h * 0.12 + i * 64));
+    ctx.font = '800 50px system-ui, Arial, sans-serif';
+    ctx.fillText('Here for you', w * 0.06, h * 0.8);
+    ctx.font = '500 26px system-ui, Arial, sans-serif';
+    ctx.fillText('because you\'re here for all of us', w * 0.06, h * 0.89);
+  });
+  const back = canvasTexture(512, 323, (ctx, w, h) => {
+    ctx.fillStyle = '#f4f6fb'; ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#222'; ctx.fillRect(0, h * 0.12, w, h * 0.17);
+    ctx.fillStyle = '#fff'; ctx.fillRect(w * 0.06, h * 0.42, w * 0.6, h * 0.12);
+  });
+  const cardGroup = new THREE.Group();
+  cardGroup.add(body, face(front, T / 2 + 0.0045, false), face(back, -T / 2 - 0.0045, true));
+  cardGroup.position.y = 0.1 + H / 2;
+  cardGroup.rotation.x = -0.12; // leans back a touch in its stand
+  const stand = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.04, 0.05), mat);
+  stand.position.set(0, 0.1, -0.01);
+  return [cardGroup, stand];
+}
+
+// A small hand-thrown bowl with a scalloped, petal-shaped rim in a blue glaze.
+function bowl() {
+  const prof = [[0, 0.0], [0.12, 0.0], [0.13, 0.025], [0.15, 0.03], [0.24, 0.09], [0.29, 0.17], [0.31, 0.24],
+    [0.315, 0.255], [0.3, 0.26], [0.285, 0.24], [0.26, 0.17], [0.2, 0.09], [0.1, 0.05], [0, 0.045]];
+  const n = prof.length, segs = 120;
+  const g = lathe(prof, segs);
+  const pos = g.attributes.position, colors = [];
+  const clay = new THREE.Color('#cdb08a'), outer = new THREE.Color('#123c9c'), inner = new THREE.Color('#2f6fd0'), rim = new THREE.Color('#9fc0f5');
+  const petals = 7, c = new THREE.Color();
+  for (let i = 0; i < pos.count; i++) {
+    const j = i % n, x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+    const a = Math.atan2(z, x);
+    const k = Math.min(1, y / 0.26);
+    const petal = Math.pow(Math.abs(Math.cos((a * petals) / 2)), 0.8); // 1 at petal tips
+    const wobble = 1 + 0.025 * Math.sin(a * 2 + 1.3) + 0.015 * Math.sin(a * 5); // hand-made, not perfect
+    const flare = 1 + 0.12 * petal * k * k;
+    pos.setX(i, x * flare * wobble);
+    pos.setZ(i, z * flare * wobble);
+    pos.setY(i, y + 0.045 * petal * k * k * k - 0.02 * k * k * k);
+    if (j <= 2) c.copy(clay); // unglazed foot
+    else if (j <= 6) c.copy(outer).lerp(rim, Math.max(0, (j - 5) / 2) * 0.6);
+    else if (j <= 8) c.copy(rim);
+    else c.copy(inner).lerp(outer, (j - 9) / (n - 9) * 0.3);
+    // glaze pools darker toward the base outside
+    if (j > 2 && j <= 5) c.lerp(new THREE.Color('#132f78'), 0.35 * (1 - j / 5));
+    colors.push(c.r, c.g, c.b);
+  }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  g.computeVertexNormals();
+  const glaze = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.4, clearcoat: 0.8, clearcoatRoughness: 0.2, envMapIntensity: 0.7 });
+  const b = new THREE.Mesh(g, glaze);
+  b.position.y = 0.09;
+  b.scale.setScalar(1.15);
+  // a little painted flower in the bottom of the bowl
+  const parts = [b];
+  const paint = new THREE.MeshPhysicalMaterial({ color: 0xf4f7ff, roughness: 0.3, clearcoat: 1 });
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * Math.PI * 2;
+    const p = new THREE.Mesh(new THREE.SphereGeometry(0.035, 16, 8), paint);
+    p.scale.set(1, 0.12, 0.55);
+    p.position.set(Math.cos(a) * 0.04, 0.09 + 0.06, Math.sin(a) * 0.04);
+    p.rotation.y = -a;
+    parts.push(p);
+  }
+  const middle = new THREE.Mesh(new THREE.SphereGeometry(0.018, 12, 8), new THREE.MeshPhysicalMaterial({ color: 0xf2c94c, roughness: 0.3, clearcoat: 1 }));
+  middle.scale.y = 0.3;
+  middle.position.y = 0.155;
+  parts.push(middle);
+  return parts;
+}
+
+// A pharmacy-style amber pill bottle with a ridged white cap and an "Elvanse" label.
+function pills() {
+  const amber = new THREE.MeshPhysicalMaterial({ color: 0x9a4a0c, roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.05 });
+  const body = new THREE.Mesh(
+    lathe([[0, 0], [0.14, 0], [0.155, 0.015], [0.16, 0.04], [0.16, 0.4], [0.15, 0.43], [0.13, 0.445], [0.13, 0.47], [0, 0.47]], 64),
+    amber
+  );
+  body.position.y = 0.09;
+  const capGeo = new THREE.CylinderGeometry(0.168, 0.168, 0.11, 96, 1);
+  const cp = capGeo.attributes.position;
+  for (let i = 0; i < cp.count; i++) { // vertical grip ridges
+    const x = cp.getX(i), z = cp.getZ(i), a = Math.atan2(z, x);
+    const f = 1 + 0.03 * Math.max(0, Math.cos(a * 48));
+    cp.setX(i, x * f); cp.setZ(i, z * f);
+  }
+  capGeo.computeVertexNormals();
+  const white = new THREE.MeshPhysicalMaterial({ color: 0xf7f7f4, roughness: 0.45, clearcoat: 0.4 });
+  const cap = new THREE.Mesh(capGeo, white);
+  cap.position.y = 0.09 + 0.47 + 0.035;
+  const top = new THREE.Mesh(lathe([[0, 0], [0.168, 0], [0.16, 0.015], [0, 0.018]], 64), white);
+  top.position.y = cap.position.y + 0.055;
+  const label = canvasTexture(1024, 400, (ctx, w, h) => {
+    ctx.fillStyle = '#fdfdfb'; ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#2a6ac8'; ctx.fillRect(0, 0, w, 26); ctx.fillRect(0, h - 26, w, 26);
+    ctx.fillStyle = '#1c1c1c'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = '800 118px system-ui, Arial, sans-serif';
+    ctx.fillText('Elvanse', w / 2, h * 0.42);
+    ctx.font = '500 38px system-ui, Arial, sans-serif';
+    ctx.fillStyle = '#444';
+    ctx.fillText('Take ONE capsule each morning', w / 2, h * 0.72);
+  });
+  const wrap = Math.PI * 1.5;
+  const lab = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.1625, 0.1625, 0.24, 96, 1, true, -wrap / 2, wrap),
+    new THREE.MeshPhysicalMaterial({ map: label, roughness: 0.55 })
+  );
+  lab.position.y = 0.09 + 0.22;
+  return [body, cap, top, lab];
+}
+
+const BUILDERS = { card, bowl, pills, heart, teacup, rocket, crown };
 
 /* ---------- profile marker ---------- */
 
@@ -260,7 +436,7 @@ function createMarker(player) {
   const h = (MARKER_W * CANVAS_H) / PX;
   const geo = new THREE.PlaneGeometry(MARKER_W, h);
   geo.translate(0, h / 2, 0); // origin at the canvas bottom edge (just under the tip)
-  const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false });
+  const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false, toneMapped: false });
   const mesh = new THREE.Mesh(geo, mat);
   mesh.renderOrder = 10; // markers stay readable even when a piece is behind another
   mesh.name = 'marker';
