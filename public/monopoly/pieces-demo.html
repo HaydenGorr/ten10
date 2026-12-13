@@ -64,11 +64,14 @@ const players = [
   { id: 'h', name: 'Hayden', colour: '#8b5cf6', token: 'card', avatarUrl: '/gate-dog.gif' },
   { id: 'r', name: 'Rachel', colour: '#ec4899', token: 'bowl', avatarUrl: null },
   { id: 'c', name: 'Guest', colour: '#2bb673', token: 'pills', avatarUrl: null },
+  { id: 'k', name: 'Guest 2', colour: '#f2a516', token: 'trainer', avatarUrl: null },
 ];
+const only = new URLSearchParams(location.search).get('only');
+if (only) players.splice(0, players.length, { id: 'o', name: only, colour: '#f2a516', token: only, avatarUrl: null });
 const pieces = players.map((p, i) => {
   const piece = createPiece(p);
-  piece.position.set(-2 + i * 2, 0, 0.3);
-  piece.rotation.y = 0.25 - i * 0.25;
+  piece.position.set((i - (players.length - 1) / 2) * 1.6, 0, 0.3);
+  piece.rotation.y = only ? 0 : 0.25 - i * 0.25;
   scene.add(piece);
   return piece;
 });
@@ -77,7 +80,8 @@ const wide = () => innerWidth / innerHeight > 1;
 function frameCamera() {
   camera.aspect = innerWidth / innerHeight;
   const close = new URLSearchParams(location.search).has('close');
-  camera.position.set(0, close ? 1.9 : wide() ? 3.2 : 9, close ? 5 : wide() ? 7.5 : 21);
+  camera.position.set(only ? 0.9 : 0, only ? 1.2 : close ? 1.9 : wide() ? 3.2 : 9, only ? 2.2 : close ? 5 : wide() ? 7.5 : 21);
+  if (only) { camera.position.set(0.35, 0.75, 1.7); controls.target.set(0, 0.35, 0); }
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
 }

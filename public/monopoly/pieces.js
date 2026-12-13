@@ -14,7 +14,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 // Hayden's own designs first; the four metal ones stay available as spares.
-export const TOKENS = ['card', 'bowl', 'pills', 'heart', 'teacup', 'rocket', 'crown'];
+export const TOKENS = ['card', 'bowl', 'pills', 'trainer', 'heart', 'teacup', 'rocket', 'crown'];
 
 /* ---------- materials ---------- */
 
@@ -24,7 +24,7 @@ const METALS = {
   rose: { color: 0xeaa58f, roughness: 0.22 },
   gunmetal: { color: 0x8c949c, roughness: 0.28 },
 };
-const TOKEN_METAL = { heart: 'rose', teacup: 'silver', rocket: 'gunmetal', crown: 'gold', card: 'silver', bowl: 'silver', pills: 'silver' };
+const TOKEN_METAL = { heart: 'rose', teacup: 'silver', rocket: 'gunmetal', crown: 'gold', card: 'silver', bowl: 'silver', pills: 'silver', trainer: 'silver' };
 
 function metal(name) {
   const m = METALS[name] || METALS.silver;
@@ -349,7 +349,128 @@ function pills() {
   return [body, cap, top, lab];
 }
 
-const BUILDERS = { card, bowl, pills, heart, teacup, rocket, crown };
+// A chunky retro running trainer: white mesh, grey suede toe and heel, navy N on the side.
+function trainer() {
+  const shoe = new THREE.Group();
+  // side-on planar UVs so the colour zones can be painted crisply on a canvas
+  const planar = (geo) => {
+    const pos = geo.attributes.position, uv = geo.attributes.uv;
+    for (let i = 0; i < pos.count; i++) uv.setXY(i, (pos.getX(i) + 0.33) / 0.66, pos.getY(i) / 0.33);
+  };
+  const U = (x) => ((x + 0.33) / 0.66) * 1024, V = (y) => 512 - (y / 0.33) * 512; // shoe coords -> canvas px
+  const taper = (geo, k) => {
+    const pos = geo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i);
+      const f = 1 - k * Math.pow(Math.max(0, (x - 0.08) / 0.22), 2) - 0.12 * Math.pow(Math.max(0, (-x - 0.18) / 0.12), 2);
+      pos.setZ(i, pos.getZ(i) * f);
+    }
+    // keep ExtrudeGeometry's own normals: recomputing them on its unindexed faces makes it look faceted
+  };
+
+  // sole: side profile extruded across the width
+  const sp = new THREE.Shape();
+  sp.moveTo(-0.29, 0.01);
+  sp.quadraticCurveTo(-0.3, 0, -0.27, 0);
+  sp.lineTo(0.2, 0);
+  sp.quadraticCurveTo(0.3, 0.0, 0.315, 0.04);
+  sp.lineTo(0.3, 0.06);
+  sp.lineTo(0.0, 0.065);
+  sp.lineTo(-0.29, 0.09);
+  sp.lineTo(-0.29, 0.01);
+  const soleGeo = new THREE.ExtrudeGeometry(sp, { depth: 0.2, bevelEnabled: true, bevelThickness: 0.015, bevelSize: 0.012, bevelSegments: 3, curveSegments: 12 });
+  soleGeo.translate(0, 0, -0.1);
+  taper(soleGeo, 0.25);
+  planar(soleGeo);
+  const soleTex = canvasTexture(1024, 512, (ctx, w, h) => {
+    ctx.fillStyle = '#f3f1ea'; ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#8f9399'; // grey heel insert
+    ctx.beginPath(); ctx.moveTo(U(-0.35), V(0.1)); ctx.lineTo(U(-0.1), V(0.1)); ctx.lineTo(U(-0.16), V(0.025)); ctx.lineTo(U(-0.35), V(0.025)); ctx.fill();
+    ctx.fillStyle = '#c9c6bd'; ctx.fillRect(0, V(0.04), w, 4); // mould line
+    ctx.fillStyle = '#56595f'; ctx.fillRect(0, V(0.016), w, h); // outsole
+  });
+  const sole = new THREE.Mesh(soleGeo, new THREE.MeshPhysicalMaterial({ map: soleTex, roughness: 0.55, clearcoat: 0.2 }));
+
+  // upper
+  const up = new THREE.Shape();
+  up.moveTo(-0.28, 0.07);
+  up.bezierCurveTo(-0.3, 0.15, -0.29, 0.24, -0.25, 0.27); // heel counter
+  up.quadraticCurveTo(-0.19, 0.225, -0.11, 0.24); // collar dip
+  up.lineTo(-0.07, 0.29); // tongue
+  up.lineTo(-0.04, 0.27);
+  up.quadraticCurveTo(0.1, 0.2, 0.2, 0.14); // lacing slope
+  up.bezierCurveTo(0.26, 0.12, 0.3, 0.1, 0.29, 0.06); // toe
+  up.lineTo(-0.28, 0.07);
+  const upGeo = new THREE.ExtrudeGeometry(up, { depth: 0.13, bevelEnabled: true, bevelThickness: 0.035, bevelSize: 0.025, bevelSegments: 6, curveSegments: 16 });
+  upGeo.translate(0, 0, -0.065);
+  taper(upGeo, 0.45);
+  planar(upGeo);
+  const upTex = canvasTexture(1024, 512, (ctx, w, h) => {
+    ctx.fillStyle = '#efefec'; ctx.fillRect(0, 0, w, h); // white mesh
+    ctx.globalAlpha = 0.12; ctx.fillStyle = '#000';
+    for (let y = 0; y < h; y += 6) for (let x = (y / 6) % 2 ? 3 : 0; x < w; x += 6) ctx.fillRect(x, y, 2, 2);
+    ctx.globalAlpha = 1;
+    const zone = (pts, colour) => {
+      ctx.fillStyle = colour; ctx.beginPath();
+      pts.forEach(([x, y], i) => (i ? ctx.lineTo(U(x), V(y)) : ctx.moveTo(U(x), V(y))));
+      ctx.closePath(); ctx.fill();
+      ctx.setLineDash([6, 6]); ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.stroke(); ctx.setLineDash([]);
+    };
+    const suede = '#9a9ea5', suedeDark = '#74787f';
+    zone([[-0.33, 0.0], [0.35, 0.0], [0.35, 0.085], [0.1, 0.095], [-0.12, 0.11], [-0.33, 0.12]], suede); // mudguard
+    zone([[0.17, 0.0], [0.35, 0.0], [0.35, 0.2], [0.21, 0.16], [0.16, 0.1]], suede); // toe cap
+    zone([[-0.33, 0.0], [-0.2, 0.0], [-0.18, 0.12], [-0.21, 0.3], [-0.33, 0.3]], suedeDark); // heel counter
+    zone([[-0.07, 0.3], [-0.03, 0.3], [0.17, 0.18], [0.15, 0.15], [-0.04, 0.24], [-0.08, 0.26]], suede); // eyestay
+    ctx.fillStyle = '#e9e9e5'; ctx.fillRect(U(-0.33), V(0.3), U(-0.07) - U(-0.33), V(0.245) - V(0.3)); // padded collar
+  });
+  const upper = new THREE.Mesh(upGeo, new THREE.MeshPhysicalMaterial({ map: upTex, roughness: 0.85, sheen: 0.5, sheenRoughness: 0.6, sheenColor: 0xffffff, envMapIntensity: 0.35 }));
+  upper.position.y = -0.005;
+
+  // collar opening
+  const hole = new THREE.Mesh(new THREE.SphereGeometry(0.07, 24, 12), new THREE.MeshStandardMaterial({ color: 0x23252b, roughness: 0.9 }));
+  hole.scale.set(1.2, 0.2, 0.85);
+  hole.position.set(-0.17, 0.235, 0);
+
+  // laces
+  const laceMat = new THREE.MeshPhysicalMaterial({ color: 0xf6f6f2, roughness: 0.6 });
+  const laces = [];
+  for (let i = 0; i < 4; i++) {
+    const x = -0.02 + i * 0.055;
+    const y = 0.27 - i * 0.03 - (i * i) * 0.002;
+    const l = new THREE.Mesh(new THREE.CapsuleGeometry(0.011, 0.11, 4, 8), laceMat);
+    l.rotation.x = Math.PI / 2;
+    l.rotation.y = 0.25;
+    l.position.set(x, y + 0.012, 0);
+    laces.push(l);
+  }
+
+  // the "N" on each side
+  const logo = canvasTexture(256, 256, (ctx, w, h) => {
+    ctx.clearRect(0, 0, w, h);
+    ctx.save();
+    ctx.translate(w / 2, h / 2);
+    ctx.transform(1, 0, -0.3, 1, 0, 0); // forward slant
+    ctx.font = '900 230px system-ui, Arial, sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.lineWidth = 14; ctx.strokeStyle = '#ffffff'; ctx.strokeText('N', 0, 8);
+    ctx.fillStyle = '#1d2a5a'; ctx.fillText('N', 0, 8);
+    ctx.restore();
+  });
+  const logoMat = new THREE.MeshStandardMaterial({ map: logo, transparent: true, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -4 });
+  const sides = [1, -1].map((side) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.16), logoMat);
+    m.position.set(0.02, 0.15, side * (0.065 + 0.035 + 0.002));
+    if (side < 0) m.rotation.y = Math.PI;
+    return m;
+  });
+
+  shoe.add(sole, upper, hole, ...laces, ...sides);
+  shoe.position.y = 0.09;
+  shoe.rotation.y = 0.0;
+  return [shoe];
+}
+
+const BUILDERS = { card, bowl, pills, trainer, heart, teacup, rocket, crown };
 
 /* ---------- profile marker ---------- */
 
