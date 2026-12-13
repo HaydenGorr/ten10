@@ -376,15 +376,21 @@ function layoutStack() {
   scroller.style.setProperty('--step', geo.step + 'px');
   paintStack();
 }
+// dragging down pulls the front card off: the stack starts scrolled to the bottom,
+// and each step back up toward the top reveals the next card
+function stackProgress() {
+  const last = mine.length - 1;
+  return Math.min(last, Math.max(0, last - scroller.scrollTop / geo.step));
+}
 function paintStack() {
   if (!geo) return;
-  const progress = Math.min(mine.length - 1, Math.max(0, scroller.scrollTop / geo.step));
+  const progress = stackProgress();
   stackCards.forEach((el, k) => {
     const r = k - progress;
     let y, scale = 1, opacity = 1, rot = 0;
-    if (r < 0) { // sliding off the top
-      y = r * (geo.top + geo.ch + 40);
-      rot = r * 6;
+    if (r < 0) { // dropping off the bottom
+      y = -r * (geo.vh - geo.top + 40);
+      rot = -r * 6;
     } else {
       y = -Math.min(r, PEEKING + 1) * geo.peek;
       scale = 1 - Math.min(r, PEEKING + 1) * 0.035;
@@ -398,7 +404,7 @@ function paintStack() {
 }
 scroller.addEventListener('scroll', () => requestAnimationFrame(paintStack), { passive: true });
 new ResizeObserver(layoutStack).observe(scroller);
-document.getElementById('stubs').onclick = () => { sheet.hidden = false; layoutStack(); scroller.scrollTop = 0; paintStack(); };
+document.getElementById('stubs').onclick = () => { sheet.hidden = false; layoutStack(); scroller.scrollTop = (mine.length - 1) * geo.step; paintStack(); };
 function closeStack() {
   sheet.classList.add('closing');
   setTimeout(() => { sheet.hidden = true; sheet.classList.remove('closing'); }, 200);
@@ -406,7 +412,7 @@ function closeStack() {
 document.getElementById('sheetclose').onclick = closeStack;
 // tapping anywhere that isn't the front card puts the cards away
 scroller.addEventListener('click', (e) => {
-  const front = stackCards[Math.round(scroller.scrollTop / geo.step)];
+  const front = stackCards[Math.round(stackProgress())];
   const r = front && front.getBoundingClientRect();
   if (!r || e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) closeStack();
 });
