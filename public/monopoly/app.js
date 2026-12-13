@@ -224,11 +224,9 @@ top.position.y = 0.002;
 top.receiveShadow = true;
 scene.add(slab, top);
 
-// pieces come from pieces.js (token + floating profile marker)
-const PIECE_SCALE = 1.2;
+// pieces come from pieces.js (token + floating profile marker), already sized for this board
 const pieces = PLAYERS.map((p) => {
   const g = createPiece({ id: p.id, name: p.name, colour: p.colour, token: p.token, avatarUrl: p.photo });
-  g.scale.setScalar(PIECE_SCALE);
   scene.add(g);
   return { p, mesh: g };
 });
