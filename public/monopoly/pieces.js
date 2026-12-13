@@ -7,8 +7,9 @@
 //   // every frame:
 //   piece.userData.update(camera, clock.elapsedTime);
 //
-// A piece's origin is the centre of its base. At scale 1 it is about 1 unit tall
-// (marker tip floats at ~1.1, marker top at ~2.1); scale the group to fit a tile.
+// A piece's origin is the centre of its base. Pieces are already sized for the board
+// (10 units square, ordinary tiles 0.82 wide x 1.32 deep): add them at scale 1.
+// A token is up to ~0.8 wide and ~0.85 tall; the marker tip floats at ~1.0.
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
@@ -360,7 +361,9 @@ const BORDER = 16;
 const CX = PX / 2, CY = PX / 2;
 const TIP_Y = CY + R * Math.SQRT2;
 const CANVAS_H = Math.ceil(TIP_Y + 4);
-const MARKER_W = 1.05; // world units
+const MARKER_W = 0.8; // world units
+const TOKEN_SCALE = 1.2; // tokens are modelled ~0.65 wide; this makes them fill most of a tile
+const MARKER_Y = 1.0; // just above the tallest token
 
 function markerPath(ctx, r, tipY) {
   const a = Math.PI / 4;
@@ -519,11 +522,12 @@ export function createPiece(player) {
   const token = new THREE.Group();
   token.name = 'token';
   token.add(plinth(mat), ...BUILDERS[tokenName](mat));
+  token.scale.setScalar(TOKEN_SCALE);
   token.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   group.add(token);
 
   const marker = createMarker(player);
-  marker.mesh.position.y = 1.05;
+  marker.mesh.position.y = MARKER_Y;
   group.add(marker.mesh);
   if (player.avatarUrl) marker.setAvatar(player.avatarUrl);
 
@@ -540,7 +544,7 @@ export function createPiece(player) {
       group.getWorldQuaternion(tmp).invert();
       marker.mesh.quaternion.copy(tmp).multiply(camera.quaternion);
       // gentle hover so it feels alive
-      marker.mesh.position.y = 1.05 + Math.sin(t * 2 + (group.id % 7)) * 0.04;
+      marker.mesh.position.y = MARKER_Y + Math.sin(t * 2 + (group.id % 7)) * 0.03;
       marker.tick(t);
     },
   };
