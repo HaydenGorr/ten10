@@ -408,7 +408,7 @@
         statusSub.textContent = sel ? 'Tap the target again or press Fire' : 'Tap a square to aim';
       } else {
         statusMsg.textContent = S.oppConnected ? `${oppName()} is aiming…` : `${oppName()} is offline`;
-        statusSub.textContent = S.oppConnected ? '' : 'The game continues when they return to the link';
+        statusSub.textContent = S.oppConnected ? '' : 'The game continues when they come back';
       }
       // haptics on state changes
       if (prevS && S.oppShots.length > prevS.oppShots.length) buzz(S.oppShots[S.oppShots.length - 1].hit ? [60, 40, 60] : 20);
