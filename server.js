@@ -421,6 +421,9 @@ app.get('/api/lookup/:code', (req, res) => {
   if (battleships.rooms.has(code)) return res.json({ game: 'battleships', path: '/b/' + code });
   res.status(404).json({ error: 'not_found' });
 });
+// three.js for the 3D board, served from node_modules so the page works behind the gate
+app.use('/vendor/three/build', express.static(path.join(__dirname, 'node_modules/three/build')));
+app.use('/vendor/three/jsm', express.static(path.join(__dirname, 'node_modules/three/examples/jsm')));
 app.use(
   express.static(path.join(__dirname, 'public'), {
     setHeaders: (res, file) => {
