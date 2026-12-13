@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { SPACES, GROUPS } from '/monopoly/board.js';
+import { createPiece, createPieceEnvironment } from '/monopoly/pieces.js';
 
 // ---------- demo state (no game logic yet: this page previews the board) ----------
 const PLAYERS = [
-  { id: 'hayden', name: 'Hayden', colour: '#8b5cf6', metal: 0xdfe3ea, cash: 1180, pos: 21, owned: [1, 3, 6, 9, 15, 21, 39], photo: '/gate-dog.gif' },
-  { id: 'rachel', name: 'Rachel', colour: '#ec4899', metal: 0xe9b394, cash: 1340, pos: 7, owned: [11, 13, 14, 25, 37], photo: null },
+  { id: 'hayden', name: 'Hayden', colour: '#8b5cf6', token: 'card', cash: 1180, pos: 21, owned: [1, 3, 6, 9, 15, 21, 39], photo: '/gate-dog.gif' },
+  { id: 'rachel', name: 'Rachel', colour: '#ec4899', token: 'bowl', cash: 1340, pos: 7, owned: [11, 13, 14, 25, 37], photo: null },
 ];
 const ME = PLAYERS[0];
 const TURN = 0;
@@ -184,15 +184,13 @@ async function boardTexture() {
 const stage = document.getElementById('stage');
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
+renderer.toneMapping = THREE.NeutralToneMapping;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 stage.prepend(renderer.domElement);
 
 const scene = new THREE.Scene();
-const pmrem = new THREE.PMREMGenerator(renderer);
-scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environment = createPieceEnvironment(renderer);
 
 const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 100);
 const controls = new OrbitControls(camera, renderer.domElement);
@@ -226,30 +224,13 @@ top.position.y = 0.002;
 top.receiveShadow = true;
 scene.add(slab, top);
 
-// metallic pieces: two different turned shapes
-const PROFILES = [
-  [[0, 0], [0.26, 0], [0.27, 0.05], [0.2, 0.1], [0.12, 0.16], [0.09, 0.36], [0.16, 0.42], [0.09, 0.47], [0.15, 0.55], [0.16, 0.65], [0.1, 0.75], [0, 0.78]],
-  [[0, 0], [0.26, 0], [0.26, 0.06], [0.17, 0.1], [0.11, 0.22], [0.19, 0.34], [0.11, 0.42], [0.07, 0.52], [0.13, 0.58], [0.06, 0.64], [0.1, 0.72], [0.05, 0.8], [0, 0.82]],
-];
-function makePiece(profile, colour) {
-  const curve = new THREE.SplineCurve(profile.map(([x, y]) => new THREE.Vector2(x, y)));
-  const pts = curve.getPoints(80);
-  pts[0].set(0, 0); pts[pts.length - 1].x = 0;
-  const geo = new THREE.LatheGeometry(pts, 64);
-  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: colour, metalness: 1, roughness: 0.16, envMapIntensity: 1.3 }));
-  mesh.castShadow = true;
-  return mesh;
-}
-const pinsEl = document.getElementById('pins');
-const pieces = PLAYERS.map((p, n) => {
-  const mesh = makePiece(PROFILES[n % 2], p.metal);
-  scene.add(mesh);
-  const pin = document.createElement('div');
-  pin.className = 'pin';
-  pin.style.setProperty('--c', p.colour);
-  pin.innerHTML = '<div class="shape"></div><div class="face"></div>';
-  pinsEl.append(pin);
-  return { p, mesh, pin, face: pin.querySelector('.face') };
+// pieces come from pieces.js (token + floating profile marker)
+const PIECE_SCALE = 1.2;
+const pieces = PLAYERS.map((p) => {
+  const g = createPiece({ id: p.id, name: p.name, colour: p.colour, token: p.token, avatarUrl: p.photo });
+  g.scale.setScalar(PIECE_SCALE);
+  scene.add(g);
+  return { p, mesh: g };
 });
 function placePieces() {
   const byTile = {};
@@ -258,24 +239,22 @@ function placePieces() {
     group.forEach((pc, n) => {
       const v = toWorld(tileCentre(pc.p.pos));
       const side = Math.floor(pc.p.pos / 10);
-      const off = (n - (group.length - 1) / 2) * 0.36;
-      if (side % 2 === 0) v.x += off; else v.z += off;
+      // share a tile by standing one behind the other, across the tile's depth
+      const off = (n - (group.length - 1) / 2) * 0.55;
+      const inward = [[0, -1], [1, 0], [0, 1], [-1, 0]][side];
+      v.x += inward[0] * off; v.z += inward[1] * off;
       pc.mesh.position.copy(v);
     });
   }
 }
 function paintFaces() {
-  for (const pc of pieces) {
-    pc.face.classList.toggle('empty', !pc.p.photo);
-    pc.face.style.backgroundImage = pc.p.photo ? `url("${pc.p.photo}")` : '';
-  }
+  for (const pc of pieces) pc.mesh.userData.setAvatar(pc.p.photo);
 }
 placePieces();
-paintFaces();
 
 // fit the whole board in view for any screen shape
 const corners = [];
-for (const x of [-1, 1]) for (const z of [-1, 1]) corners.push(new THREE.Vector3(x * BOARD / 2 * 1.02, 0, z * BOARD / 2 * 1.02), new THREE.Vector3(x * BOARD / 2, 1.6, z * BOARD / 2));
+for (const x of [-1, 1]) for (const z of [-1, 1]) corners.push(new THREE.Vector3(x * BOARD / 2 * 1.02, 0, z * BOARD / 2 * 1.02), new THREE.Vector3(x * BOARD / 2, 1.2, z * BOARD / 2));
 function fit() {
   const w = stage.clientWidth, h = stage.clientHeight;
   renderer.setSize(w, h, false);
@@ -299,18 +278,9 @@ function fit() {
 new ResizeObserver(fit).observe(stage);
 fit();
 
-const tmp = new THREE.Vector3();
 renderer.setAnimationLoop((t) => {
   controls.update();
-  const w = stage.clientWidth, h = stage.clientHeight;
-  for (const pc of pieces) {
-    pc.mesh.rotation.y = t * 0.0004;
-    tmp.copy(pc.mesh.position); tmp.y += 0.92;
-    tmp.project(camera);
-    const x = (tmp.x * 0.5 + 0.5) * w, y = (-tmp.y * 0.5 + 0.5) * h;
-    // the point of the marker sits 20 * sqrt(2) below the circle's centre
-    pc.pin.style.transform = `translate(${x - 20}px, ${y - 20 - 28.3}px)`;
-  }
+  for (const pc of pieces) pc.mesh.userData.update(camera, t / 1000);
   renderer.render(scene, camera);
 });
 
@@ -358,32 +328,77 @@ const LIGHT = new Set([2, 6]);
 const money = (n) => '£' + n.toLocaleString('en-GB');
 function deedHTML(i) {
   const sp = SPACES[i];
-  const band = (sub) => `<div class="band${sp.kind === 'property' && LIGHT.has(sp.group) ? ' light' : ''}"><small>${sub}</small><b>${sp.name}</b></div>`;
+  const light = sp.kind === 'property' && LIGHT.has(sp.group);
+  const band = (sub) => `<div class="band${light ? ' light' : ''}"><small>${sub}</small><b>${sp.name}</b></div>`;
+  const row = (a, b) => `<div class="row"><span>${a}</span><b>${b}</b></div>`;
   const foot = `<div class="foot"><span>Mortgage ${money(sp.price / 2)}</span><span>Price ${money(sp.price)}</span></div>`;
+  const card = (sub, body) => `<div class="deed" style="--g:${colourOf(sp)}"><div class="face"><div class="inner">${band(sub)}<div class="body">${body}</div>${foot}</div></div></div>`;
   if (sp.kind === 'property') {
     const r = sp.rent, h = GROUPS[sp.group].house;
-    return `<div class="deed" style="--g:${colourOf(sp)}">${band('TITLE DEED')}<table>
-      <tr><td>Rent</td><td>${money(r[0])}</td></tr>
-      <tr><td>Whole colour set</td><td>${money(r[0] * 2)}</td></tr>
-      <tr><td>With 1 house</td><td>${money(r[1])}</td></tr>
-      <tr><td>With 2 houses</td><td>${money(r[2])}</td></tr>
-      <tr><td>With 3 houses</td><td>${money(r[3])}</td></tr>
-      <tr><td>With 4 houses</td><td>${money(r[4])}</td></tr>
-      <tr><td>With a hotel</td><td>${money(r[5])}</td></tr>
-      <tr><td>Houses cost</td><td>${money(h)} each</td></tr></table>${foot}</div>`;
+    return card('TITLE DEED', `<div class="row lead"><span>Rent ${money(r[0])}</span></div>
+      ${row('Whole colour set', money(r[0] * 2))}
+      ${row('With 1 house', money(r[1]))}${row('With 2 houses', money(r[2]))}
+      ${row('With 3 houses', money(r[3]))}${row('With 4 houses', money(r[4]))}
+      ${row('With a hotel', money(r[5]))}${row('Houses cost', money(h) + ' each')}`);
   }
   if (sp.kind === 'station') {
-    return `<div class="deed" style="--g:${colourOf(sp)}">${band('STATION')}<table>
-      ${sp.rent.map((v, n) => `<tr><td>${n + 1} station${n ? 's' : ''} owned</td><td>${money(v)}</td></tr>`).join('')}</table>${foot}</div>`;
+    return card('STATION', `<div class="icon">🚆</div>` + sp.rent.map((v, n) => row(`${n + 1} station${n ? 's' : ''} owned`, money(v))).join(''));
   }
-  return `<div class="deed" style="--g:${colourOf(sp)}">${band('UTILITY')}
-    <div class="note">One utility owned: rent is 4 × the dice.<br>Both owned: 10 × the dice.</div>${foot}</div>`;
+  return card('UTILITY', `<div class="icon">${sp.icon === 'tv' ? '📺' : '🛵'}</div>
+    <div class="note">One utility owned: rent is 4 × the dice.</div><div class="note">Both owned: 10 × the dice.</div>`);
 }
 const mine = [...ME.owned].sort((a, b) => a - b);
 document.getElementById('deedlist').innerHTML = mine.map(deedHTML).join('');
-document.getElementById('sheetlist').innerHTML = mine.map(deedHTML).join('');
 document.getElementById('stubs').innerHTML = mine.map((i) => `<span class="stub"><i style="--g:${colourOf(SPACES[i])}"></i></span>`).join('');
+
+// ---------- mobile card stack ----------
+const PEEKING = 5;        // cards visible behind the top one
 const sheet = document.getElementById('sheet');
-document.getElementById('stubs').onclick = () => { sheet.hidden = false; };
+const scroller = document.getElementById('stackscroll');
+const view = document.getElementById('stackview');
+const countEl = document.getElementById('stackcount');
+view.innerHTML = mine.map(deedHTML).join('');
+const stackCards = [...view.children];
+document.getElementById('snaps').innerHTML = mine.map(() => '<div class="snap"></div>').join('');
+let geo = null;
+function layoutStack() {
+  const vh = scroller.clientHeight, vw = scroller.clientWidth;
+  if (!vh) return;
+  // the top card plus five colour strips above it must fit the height
+  const peekFrac = 0.1;
+  const cw = Math.min(vw - 40, 420, (vh - 24) / (1 + peekFrac * PEEKING) * 5 / 7);
+  const ch = cw * 7 / 5, peek = ch * peekFrac;
+  const top = Math.max(12, (vh - ch - peek * Math.min(PEEKING, mine.length - 1)) / 2 + peek * Math.min(PEEKING, mine.length - 1));
+  geo = { vh, cw, ch, peek, top, step: Math.round(ch * 0.55) };
+  scroller.style.setProperty('--vh', vh + 'px');
+  scroller.style.setProperty('--cw', cw + 'px');
+  scroller.style.setProperty('--top', top + 'px');
+  scroller.style.setProperty('--step', geo.step + 'px');
+  paintStack();
+}
+function paintStack() {
+  if (!geo) return;
+  const progress = Math.min(mine.length - 1, Math.max(0, scroller.scrollTop / geo.step));
+  stackCards.forEach((el, k) => {
+    const r = k - progress;
+    let y, scale = 1, opacity = 1, rot = 0;
+    if (r < 0) { // sliding off the top
+      y = r * (geo.top + geo.ch + 40);
+      rot = r * 6;
+    } else {
+      y = -Math.min(r, PEEKING + 1) * geo.peek;
+      scale = 1 - Math.min(r, PEEKING + 1) * 0.035;
+      opacity = r <= PEEKING ? 1 : Math.max(0, PEEKING + 1 - r);
+    }
+    el.style.transform = `translateY(${y}px) scale(${scale}) rotate(${rot}deg)`;
+    el.style.opacity = opacity;
+    el.style.visibility = opacity > 0 ? '' : 'hidden';
+    el.style.zIndex = 1000 - k;
+  });
+  countEl.textContent = ` · ${Math.round(progress) + 1} of ${mine.length}`;
+}
+scroller.addEventListener('scroll', () => requestAnimationFrame(paintStack), { passive: true });
+new ResizeObserver(layoutStack).observe(scroller);
+document.getElementById('stubs').onclick = () => { sheet.hidden = false; layoutStack(); scroller.scrollTop = 0; paintStack(); };
 document.getElementById('sheetclose').onclick = () => { sheet.hidden = true; };
 renderPlayers();

@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Player pieces preview</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #1d2a24; overflow: hidden; font-family: system-ui, sans-serif; }
+  canvas { display: block; }
+  #hint { position: fixed; left: 0; right: 0; bottom: 12px; text-align: center; color: #cfe3d6; font-size: 13px; opacity: .7; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "/vendor/three/build/three.module.js",
+  "three/addons/": "/vendor/three/jsm/"
+} }
+</script>
+</head>
+<body>
+<div id="hint">Drag to orbit · tap a piece to hop it</div>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { createPiece, createPieceEnvironment } from './pieces.js';
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.toneMapping = THREE.NeutralToneMapping;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x1d2a24);
+scene.environment = createPieceEnvironment(renderer);
+
+const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.1, 100);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 0.7, 0);
+controls.enableDamping = true;
+controls.maxPolarAngle = Math.PI * 0.45;
+
+// a flat stand-in for a few board tiles
+const board = new THREE.Mesh(new THREE.BoxGeometry(8, 0.1, 3.2), new THREE.MeshStandardMaterial({ color: 0xcfe6d4, roughness: 0.9 }));
+board.position.y = -0.05;
+board.receiveShadow = true;
+scene.add(board);
+const strips = ['#8b4513', '#87ceeb', '#d93a96', '#f7941d'];
+strips.forEach((c, i) => {
+  const s = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.02, 0.5), new THREE.MeshStandardMaterial({ color: c, roughness: 0.8 }));
+  s.position.set(-3 + i * 2, 0.01, -1.2);
+  scene.add(s);
+});
+
+const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+sun.position.set(3, 6, 4);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5 });
+sun.shadow.radius = 4;
+scene.add(sun, new THREE.HemisphereLight(0xffffff, 0x445544, 0.4));
+
+const players = [
+  { id: 'h', name: 'Hayden', colour: '#8b5cf6', token: 'card', avatarUrl: '/gate-dog.gif' },
+  { id: 'r', name: 'Rachel', colour: '#ec4899', token: 'bowl', avatarUrl: null },
+  { id: 'c', name: 'Guest', colour: '#2bb673', token: 'pills', avatarUrl: null },
+];
+const pieces = players.map((p, i) => {
+  const piece = createPiece(p);
+  piece.position.set(-2 + i * 2, 0, 0.3);
+  piece.rotation.y = 0.25 - i * 0.25;
+  scene.add(piece);
+  return piece;
+});
+
+const wide = () => innerWidth / innerHeight > 1;
+function frameCamera() {
+  camera.aspect = innerWidth / innerHeight;
+  const close = new URLSearchParams(location.search).has('close');
+  camera.position.set(0, close ? 1.9 : wide() ? 3.2 : 9, close ? 5 : wide() ? 7.5 : 21);
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+}
+frameCamera();
+addEventListener('resize', frameCamera);
+
+// tap a piece to hop it, just to show movement
+const ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
+const hops = new Map();
+renderer.domElement.addEventListener('pointerup', (e) => {
+  ptr.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+  ray.setFromCamera(ptr, camera);
+  const hit = ray.intersectObjects(pieces.map((p) => p.userData.token), true)[0];
+  if (!hit) return;
+  let o = hit.object; while (!pieces.includes(o)) o = o.parent;
+  hops.set(o, performance.now() / 1000);
+});
+
+const timer = new THREE.Timer();
+renderer.setAnimationLoop(() => {
+  timer.update(); const t = timer.getElapsed(), now = performance.now() / 1000;
+  for (const p of pieces) {
+    const h = hops.get(p);
+    const k = h ? (now - h) / 0.5 : 1;
+    p.position.y = k < 1 ? Math.sin(k * Math.PI) * 0.6 : 0;
+    p.userData.update(camera, t);
+  }
+  controls.update();
+  renderer.render(scene, camera);
+});
+window.__ready = true;
+</script>
+</body>
+</html>

@@ -21,9 +21,7 @@
   </header>
   <div class="layout">
     <aside id="players" class="players"></aside>
-    <div id="stage" class="stage">
-      <div id="pins" class="pins"></div>
-    </div>
+    <div id="stage" class="stage"></div>
     <aside id="deeds" class="deeds">
       <h2>Your properties</h2>
       <div id="deedlist" class="deedlist"></div>
@@ -33,8 +31,8 @@
     <button id="stubs" class="stubs" type="button" aria-label="Show your properties"></button>
   </div>
   <div id="sheet" class="sheet" hidden>
-    <div class="sheet-head"><h2>Your properties</h2><button id="sheetclose" class="iconbtn" type="button" aria-label="Close">✕</button></div>
-    <div id="sheetlist" class="deedlist"></div>
+    <div class="sheet-head"><h2>Your properties<span id="stackcount" class="count"></span></h2><button id="sheetclose" class="iconbtn" type="button" aria-label="Close">✕</button></div>
+    <div id="stackscroll" class="stack-scroll"><div id="stackview" class="stack-view"></div><div id="snaps"></div></div>
   </div>
   <input id="photo" type="file" accept="image/*" hidden>
   <script type="module" src="/monopoly/app.js"></script>
