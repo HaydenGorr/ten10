@@ -354,7 +354,6 @@ const PEEKING = 5;        // cards visible behind the top one
 const sheet = document.getElementById('sheet');
 const scroller = document.getElementById('stackscroll');
 const view = document.getElementById('stackview');
-const countEl = document.getElementById('stackcount');
 view.innerHTML = mine.map(deedHTML).join('');
 const stackCards = [...view.children];
 document.getElementById('snaps').innerHTML = mine.map(() => '<div class="snap"></div>').join('');
@@ -364,9 +363,12 @@ function layoutStack() {
   if (!vh) return;
   // the top card plus five colour strips above it must fit the height
   const peekFrac = 0.1;
-  const cw = Math.min(vw - 40, 420, (vh - 24) / (1 + peekFrac * PEEKING) * 5 / 7);
+  const reserve = 70; // keep the top bar and close button clear
+  const cw = Math.min(vw - 40, 420, (vh - reserve - 16) / (1 + peekFrac * PEEKING) * 5 / 7);
   const ch = cw * 7 / 5, peek = ch * peekFrac;
-  const top = Math.max(12, (vh - ch - peek * Math.min(PEEKING, mine.length - 1)) / 2 + peek * Math.min(PEEKING, mine.length - 1));
+  const behind = peek * Math.min(PEEKING, mine.length - 1);
+  const top = vh - 16 - ch; // front card sits at the bottom, the others rise above it
+  void behind;
   geo = { vh, cw, ch, peek, top, step: Math.round(ch * 0.55) };
   scroller.style.setProperty('--vh', vh + 'px');
   scroller.style.setProperty('--cw', cw + 'px');
@@ -393,10 +395,19 @@ function paintStack() {
     el.style.visibility = opacity > 0 ? '' : 'hidden';
     el.style.zIndex = 1000 - k;
   });
-  countEl.textContent = ` · ${Math.round(progress) + 1} of ${mine.length}`;
 }
 scroller.addEventListener('scroll', () => requestAnimationFrame(paintStack), { passive: true });
 new ResizeObserver(layoutStack).observe(scroller);
 document.getElementById('stubs').onclick = () => { sheet.hidden = false; layoutStack(); scroller.scrollTop = 0; paintStack(); };
-document.getElementById('sheetclose').onclick = () => { sheet.hidden = true; };
+function closeStack() {
+  sheet.classList.add('closing');
+  setTimeout(() => { sheet.hidden = true; sheet.classList.remove('closing'); }, 200);
+}
+document.getElementById('sheetclose').onclick = closeStack;
+// tapping anywhere that isn't the front card puts the cards away
+scroller.addEventListener('click', (e) => {
+  const front = stackCards[Math.round(scroller.scrollTop / geo.step)];
+  const r = front && front.getBoundingClientRect();
+  if (!r || e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) closeStack();
+});
 renderPlayers();

@@ -70,11 +70,17 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .stub i { display: block; height: 16px; border-radius: 4px; background: var(--g); }
 .stubs:hover .stub, .stubs:focus-visible .stub { transform: translateY(8px); }
 
-.sheet { position: fixed; inset: auto 0 0 0; height: 86vh; height: 86dvh; z-index: 10; background: var(--panel-solid); border-radius: 20px 20px 0 0; border-top: 1px solid var(--line); box-shadow: 0 -20px 50px rgba(0,0,0,.5); display: flex; flex-direction: column; animation: up .22s ease-out; }
+/* opened cards: no panel, they just rise over the board */
+.sheet { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; padding: 0 0 env(safe-area-inset-bottom); }
+body:has(.sheet:not([hidden])) .tray { visibility: hidden; }
 .sheet[hidden] { display: none; }
-.sheet-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px 4px; flex: none; }
-.sheet-head .count { color: var(--muted); font-size: 13px; font-weight: 500; margin-left: 6px; }
-.sheet h2, .deeds h2 { margin: 0; font-size: 16px; }
+.sheet-close { position: absolute; top: calc(12px + env(safe-area-inset-top)); right: 14px; width: 44px; height: 44px; border-radius: 50%; background: rgba(19,17,43,.75); border: 1px solid var(--line); font-size: 18px; backdrop-filter: blur(6px); z-index: 2; }
+.sheet .stack-view { animation: rise .32s cubic-bezier(.2,.9,.3,1.05); }
+.sheet.closing .stack-view { animation: sink .2s ease-in forwards; }
+@keyframes rise { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes sink { to { transform: translateY(100%); } }
+.stack-view .deed .face { box-shadow: 0 10px 30px rgba(0,0,0,.55), inset 0 0 0 1px rgba(0,0,0,.06); }
+.deeds h2 { margin: 0; font-size: 16px; }
 
 /* the stack: scrolling slides the top card away; up to 5 more peek out behind it */
 .stack-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scroll-snap-type: y mandatory; scrollbar-width: none; position: relative; }
