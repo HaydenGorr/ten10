@@ -7,6 +7,7 @@ const { WebSocketServer } = require('ws');
 const { LENGTHS, LISTS, isValidWord, isValidTarget, evaluate } = require('./lib/game');
 const battleships = require('./lib/battleships');
 const gate = require('./lib/gate');
+const monopoly = require('./lib/monopoly/room').createTable();
 
 const PORT = process.env.PORT || 3000;
 const TEST = process.env.DUELLE_TEST === '1';
@@ -395,7 +396,7 @@ gate.install(app); // everything below needs the cookie
 app.get('/api/presence', (_req, res) => {
   res.set('Cache-Control', 'no-store');
   const online = (room) => (room ? room.players.filter((p) => p.ws && !p.bot).map((p) => p.name) : []);
-  res.json({ wordle: online(rooms.get(WORDLE_ROOM)), battleships: online(battleships.rooms.get(BATTLE_ROOM)) });
+  res.json({ wordle: online(rooms.get(WORDLE_ROOM)), battleships: online(battleships.rooms.get(BATTLE_ROOM)), monopoly: monopoly.online() });
 });
 app.post('/api/rooms', (_req, res) => {
   if (rooms.size >= MAX_ROOMS) return res.status(503).json({ error: 'busy' });
@@ -448,10 +449,12 @@ app.use((_req, res) => res.redirect('/'));
 const server = http.createServer(app);
 const wss = new WebSocketServer({ noServer: true, maxPayload: 2048 });
 const bsWss = new WebSocketServer({ noServer: true, maxPayload: 4096 });
+const monoWss = new WebSocketServer({ noServer: true, maxPayload: 4096 });
+monopoly.attach(monoWss);
 battleships.attach(bsWss, (code) => !rooms.has(code));
 server.on('upgrade', (req, socket, head) => {
   const { pathname } = new URL(req.url, 'http://x');
-  const target = pathname === '/ws' ? wss : pathname === '/bs/ws' ? bsWss : null;
+  const target = pathname === '/ws' ? wss : pathname === '/bs/ws' ? bsWss : pathname === '/mono/ws' ? monoWss : null;
   if (!target) return socket.destroy();
   const identity = gate.identify(req);
   if (identity === false) {

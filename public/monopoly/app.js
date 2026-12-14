@@ -2,187 +2,52 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { SPACES, GROUPS } from '/monopoly/board.js';
 import { createPiece, createPieceEnvironment } from '/monopoly/pieces.js';
+import { S, C, W, BOARD, tileCentre, tileAt, tilePoint, boardTexture } from '/monopoly/texture.js';
 
-// ---------- demo state (no game logic yet: this page previews the board) ----------
-const PLAYERS = [
-  { id: 'hayden', name: 'Hayden', colour: '#8b5cf6', token: 'card', cash: 1180, pos: 21, owned: [1, 3, 6, 9, 15, 21, 39], photo: '/gate-dog.gif' },
-  { id: 'rachel', name: 'Rachel', colour: '#ec4899', token: 'bowl', cash: 1340, pos: 7, owned: [11, 13, 14, 25, 37], photo: null },
-];
-const ME = PLAYERS[0];
-const TURN = 0;
-for (const p of PLAYERS) {
-  const saved = localStorage.getItem('mono.photo.' + p.id);
-  if (saved) p.photo = saved;
-}
-const ownerOf = (i) => PLAYERS.find((p) => p.owned.includes(i));
+// The page is a view of the server's game: every change comes back as a fresh state
+// (see lib/monopoly/room.js), and every button sends one engine action.
 
-// ---------- board texture ----------
-const S = 2048;            // canvas size
-const C = 270;             // corner size
-const W = (S - 2 * C) / 9; // ordinary tile width
-const BOARD = 10;          // board size in world units
-const FONT = "'Outfit', system-ui, sans-serif";
-const CREAM = '#f6f1e4';
-const INK = '#1d1a33';
+const $ = (id) => document.getElementById(id);
+const money = (n) => '£' + Number(n).toLocaleString('en-GB');
+const esc = (t) => String(t).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const TOKEN_LABEL = { card: ['💳', 'Blue Light card'], bowl: ['🪴', 'Flower bowl'], pills: ['💊', 'Elvanse'], trainer: ['👟', 'Trainer'] };
+const LIGHT = new Set([2, 6]);
+const colourOf = (sp) => (sp.kind === 'property' ? GROUPS[sp.group].colour : sp.kind === 'station' ? '#2b2840' : '#7c7a8f');
 
-function tileCentre(i) {
-  const side = Math.floor(i / 10), k = i % 10;
-  if (k === 0) return [[S - C / 2, S - C / 2], [C / 2, S - C / 2], [C / 2, C / 2], [S - C / 2, C / 2]][side];
-  const t = C + (k - 0.5) * W;
-  return [[S - t, S - C / 2], [C / 2, S - t], [t, C / 2], [S - C / 2, t]][side];
-}
-const toWorld = ([x, y]) => new THREE.Vector3((x / S - 0.5) * BOARD, 0, (y / S - 0.5) * BOARD);
+let V = null;         // latest state from the server
+let prev = null;      // the one before, for animating what changed
+const photos = {};
+for (const id of ['player-hayden', 'player-rachel']) photos[id] = localStorage.getItem('mono.photo.' + id);
 
-function wrap(ctx, text, maxW) {
-  const words = text.split(' '), lines = [];
-  let line = '';
-  for (const w of words) {
-    const t = line ? line + ' ' + w : w;
-    if (ctx.measureText(t).width > maxW && line) { lines.push(line); line = w; } else line = t;
-  }
-  if (line) lines.push(line);
-  return lines;
-}
-function textBlock(ctx, text, y, size, maxW, weight = 700) {
-  ctx.font = `${weight} ${size}px ${FONT}`;
-  let lines = wrap(ctx, text, maxW);
-  while (lines.length > 3 && size > 14) { size -= 2; ctx.font = `${weight} ${size}px ${FONT}`; lines = wrap(ctx, text, maxW); }
-  lines.forEach((l, n) => ctx.fillText(l, 0, y + n * size * 1.08));
-  return lines.length * size * 1.08;
-}
+const game = () => V && V.game;
+const meP = () => game() && game().players.find((p) => p.id === V.me);
+const playerById = (id) => game() && game().players.find((p) => p.id === id);
+const nameOf = (id) => (id ? (V.people.find((p) => p.id === id) || playerById(id) || { name: id }).name : 'the bank');
+const colourFor = (id) => (V.people.find((p) => p.id === id) || {}).colour || '#888';
+const youOr = (id) => (id === V.me ? 'You' : nameOf(id));
+const legal = (type, extra = {}) => V.legal.find((a) => a.type === type && Object.entries(extra).every(([k, v]) => a[k] === v));
 
-function drawIcon(ctx, kind, y, s) {
-  ctx.save(); ctx.translate(0, y); ctx.lineWidth = s * 0.09; ctx.lineJoin = ctx.lineCap = 'round';
-  ctx.strokeStyle = INK; ctx.fillStyle = INK;
-  if (kind === 'station') { // front of a train
-    ctx.beginPath(); ctx.roundRect(-s * 0.32, -s * 0.45, s * 0.64, s * 0.72, s * 0.14); ctx.stroke();
-    ctx.fillRect(-s * 0.22, -s * 0.32, s * 0.44, s * 0.22);
-    ctx.beginPath(); ctx.arc(-s * 0.15, s * 0.1, s * 0.06, 0, 7); ctx.arc(s * 0.15, s * 0.1, s * 0.06, 0, 7); ctx.fill();
-    ctx.beginPath(); ctx.moveTo(-s * 0.2, s * 0.3); ctx.lineTo(-s * 0.34, s * 0.48); ctx.moveTo(s * 0.2, s * 0.3); ctx.lineTo(s * 0.34, s * 0.48); ctx.stroke();
-  } else if (kind === 'bike') {
-    ctx.beginPath(); ctx.arc(-s * 0.28, s * 0.15, s * 0.18, 0, 7); ctx.stroke();
-    ctx.beginPath(); ctx.arc(s * 0.28, s * 0.15, s * 0.18, 0, 7); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(-s * 0.28, s * 0.15); ctx.lineTo(-s * 0.05, -s * 0.15); ctx.lineTo(s * 0.18, -s * 0.15); ctx.lineTo(s * 0.28, s * 0.15); ctx.moveTo(-s * 0.05, -s * 0.15); ctx.lineTo(s * 0.02, s * 0.15); ctx.lineTo(s * 0.18, -s * 0.15); ctx.moveTo(-s * 0.1, -s * 0.3); ctx.lineTo(s * 0.02, -s * 0.3); ctx.stroke();
-    ctx.fillStyle = '#00ccbc'; ctx.fillRect(-s * 0.36, -s * 0.5, s * 0.3, s * 0.24);
-  } else if (kind === 'tv') {
-    ctx.beginPath(); ctx.roundRect(-s * 0.42, -s * 0.36, s * 0.84, s * 0.56, s * 0.08); ctx.stroke();
-    ctx.fillStyle = '#e50914'; ctx.font = `800 ${s * 0.36}px ${FONT}`; ctx.fillText('N', 0, -s * 0.2);
-    ctx.beginPath(); ctx.moveTo(-s * 0.18, s * 0.36); ctx.lineTo(s * 0.18, s * 0.36); ctx.stroke();
-  } else if (kind === 'chest') {
-    ctx.fillStyle = '#c98b3c'; ctx.beginPath(); ctx.roundRect(-s * 0.4, -s * 0.3, s * 0.8, s * 0.6, s * 0.06); ctx.fill(); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(-s * 0.4, -s * 0.06); ctx.lineTo(s * 0.4, -s * 0.06); ctx.stroke();
-    ctx.fillStyle = '#f4d23c'; ctx.fillRect(-s * 0.07, -s * 0.12, s * 0.14, s * 0.16);
-  } else if (kind === 'chance') {
-    ctx.fillStyle = '#f28c28'; ctx.font = `800 ${s * 1.05}px ${FONT}`; ctx.fillText('?', 0, -s * 0.5);
-  } else if (kind === 'tax') {
-    ctx.beginPath(); ctx.arc(0, 0, s * 0.36, 0, 7); ctx.stroke();
-    ctx.font = `800 ${s * 0.42}px ${FONT}`; ctx.fillText('£', 0, -s * 0.24);
-  }
-  ctx.restore();
-}
+/* ---------- connection ---------- */
 
-function drawTile(ctx, i) {
-  const sp = SPACES[i], side = Math.floor(i / 10);
-  const [cx, cy] = tileCentre(i);
-  ctx.save(); ctx.translate(cx, cy); ctx.rotate(side * Math.PI / 2);
-  ctx.strokeStyle = 'rgba(29,26,51,.55)'; ctx.lineWidth = 2.5;
-  ctx.strokeRect(-W / 2, -C / 2, W, C);
-  ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillStyle = INK;
-  const top = -C / 2, maxW = W - 14;
-  if (sp.kind === 'property') {
-    const g = GROUPS[sp.group];
-    ctx.fillStyle = g.colour; ctx.fillRect(-W / 2, top, W, C * 0.22);
-    ctx.strokeRect(-W / 2, top, W, C * 0.22);
-    ctx.fillStyle = INK; textBlock(ctx, sp.name.toUpperCase(), top + C * 0.26, 30, maxW, 800);
-  } else {
-    const label = sp.kind === 'chest' ? 'COMMUNITY CHEST' : sp.name.toUpperCase();
-    textBlock(ctx, label, top + 12, 26, maxW, 800);
-    drawIcon(ctx, sp.icon || sp.kind, top + C * 0.6, 78);
-  }
-  ctx.fillStyle = INK; ctx.font = `700 30px ${FONT}`;
-  const price = sp.price ? '£' + sp.price : sp.kind === 'tax' ? 'Pay £' + sp.amount : '';
-  if (price) ctx.fillText(price, 0, C / 2 - 48);
-  const owner = ownerOf(i);
-  if (owner) { // owner strip along the outer edge
-    ctx.fillStyle = owner.colour; ctx.fillRect(-W / 2 + 6, C / 2 - 12, W - 12, 7);
-  }
-  ctx.restore();
-}
-
-function drawCorner(ctx, i) {
-  const sp = SPACES[i], side = i / 10;
-  const [cx, cy] = tileCentre(i);
-  ctx.save(); ctx.translate(cx, cy);
-  ctx.strokeStyle = 'rgba(29,26,51,.55)'; ctx.lineWidth = 2.5; ctx.strokeRect(-C / 2, -C / 2, C, C);
-  ctx.rotate(side * Math.PI / 2 - Math.PI / 4);
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = INK;
-  if (i === 0) {
-    ctx.font = `600 22px ${FONT}`; ctx.fillText('COLLECT £200', 0, -70); ctx.fillText('AS YOU PASS', 0, -44);
-    ctx.font = `800 110px ${FONT}`; ctx.fillStyle = '#e0322f'; ctx.fillText('GO', 0, 26);
-    ctx.fillStyle = '#e0322f'; ctx.beginPath(); ctx.moveTo(70, 100); ctx.lineTo(-40, 100); ctx.lineTo(-40, 84); ctx.lineTo(-80, 108); ctx.lineTo(-40, 132); ctx.lineTo(-40, 116); ctx.lineTo(70, 116); ctx.fill();
-  } else if (i === 10) {
-    // bed sits in the inner square; "just visiting" runs round the outside
-    ctx.rotate(Math.PI / 4);
-    const b = C * 0.66;
-    ctx.fillStyle = '#e9e1f7'; ctx.fillRect(C / 2 - b, -C / 2, b, b); ctx.strokeRect(C / 2 - b, -C / 2, b, b);
-    ctx.save(); ctx.translate(C / 2 - b / 2, -C / 2 + b / 2); ctx.rotate(-Math.PI / 4);
-    ctx.fillStyle = '#8b5cf6'; ctx.beginPath(); ctx.roundRect(-58, -6, 116, 44, 10); ctx.fill();
-    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.roundRect(-52, -22, 40, 24, 8); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.stroke();
-    ctx.fillStyle = INK; ctx.fillRect(-62, -26, 8, 72); ctx.fillRect(54, 6, 8, 40);
-    ctx.font = `800 26px ${FONT}`; ctx.fillText('IN BED', 0, -50); ctx.font = `700 22px ${FONT}`; ctx.fillText('z z z', 30, -18);
-    ctx.restore();
-    ctx.fillStyle = INK; ctx.font = `700 24px ${FONT}`;
-    ctx.save(); ctx.translate(-C / 2 + (C - b) / 2, -C / 2 + b / 2); ctx.rotate(Math.PI / 2); ctx.fillText('JUST', 0, 0); ctx.restore();
-    ctx.save(); ctx.translate(C / 2 - b / 2 - (C - b) / 2 + 10, C / 2 - (C - b) / 2); ctx.fillText('VISITING', 0, 0); ctx.restore();
-  } else if (i === 20) {
-    ctx.font = `800 30px ${FONT}`; ctx.fillText('FREE', 0, -78); ctx.fillText('PARKING', 0, 82);
-    ctx.fillStyle = '#1f4fa3'; ctx.beginPath(); ctx.roundRect(-46, -46, 92, 92, 16); ctx.fill();
-    ctx.fillStyle = '#fff'; ctx.font = `800 72px ${FONT}`; ctx.fillText('P', 0, 4);
-  } else {
-    ctx.font = `800 30px ${FONT}`; ctx.fillText('GO TO', 0, -80); ctx.fillText('BED', 0, 84);
-    ctx.font = `800 64px ${FONT}`; ctx.fillStyle = '#8b5cf6'; ctx.fillText('Z', -30, 20); ctx.font = `800 46px ${FONT}`; ctx.fillText('Z', 12, -6); ctx.font = `800 32px ${FONT}`; ctx.fillText('Z', 44, -26);
-  }
-  ctx.restore();
-}
-
-async function boardTexture() {
-  await document.fonts.load(`700 20px Outfit`).catch(() => {});
-  await document.fonts.load(`800 20px Outfit`).catch(() => {});
-  const cv = document.createElement('canvas'); cv.width = cv.height = S;
-  const ctx = cv.getContext('2d');
-  ctx.fillStyle = CREAM; ctx.fillRect(0, 0, S, S);
-  // centre
-  const g = ctx.createRadialGradient(S / 2, S / 2, 50, S / 2, S / 2, S * 0.5);
-  g.addColorStop(0, '#efe7f9'); g.addColorStop(1, '#e3d8f2');
-  ctx.fillStyle = g; ctx.fillRect(C, C, S - 2 * C, S - 2 * C);
-  ctx.save(); ctx.translate(S / 2, S / 2); ctx.rotate(-Math.PI / 4);
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  const dog = new Image(); dog.src = '/gate-dog.gif';
-  await dog.decode().catch(() => {});
-  if (dog.naturalWidth) { ctx.save(); ctx.beginPath(); ctx.arc(0, -60, 150, 0, 7); ctx.fillStyle = '#fff'; ctx.fill(); ctx.clip(); ctx.drawImage(dog, -150, -210, 300, 300); ctx.restore(); ctx.lineWidth = 10; ctx.strokeStyle = '#8b5cf6'; ctx.beginPath(); ctx.arc(0, -60, 150, 0, 7); ctx.stroke(); }
-  ctx.fillStyle = INK; ctx.font = `800 120px ${FONT}`; ctx.fillText('Hayden & Rachel', 0, 190);
-  ctx.font = `600 44px ${FONT}`; ctx.fillStyle = '#6b5f8f'; ctx.fillText('THE DANCING DOG EDITION', 0, 270);
-  ctx.restore();
-  // card piles
-  const pile = (x, y, rot, colour, label, kind) => {
-    ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
-    ctx.fillStyle = 'rgba(0,0,0,.12)'; ctx.beginPath(); ctx.roundRect(-150 + 8, -95 + 8, 300, 190, 18); ctx.fill();
-    ctx.fillStyle = colour; ctx.beginPath(); ctx.roundRect(-150, -95, 300, 190, 18); ctx.fill();
-    ctx.setLineDash([10, 8]); ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 4; ctx.beginPath(); ctx.roundRect(-136, -81, 272, 162, 12); ctx.stroke(); ctx.setLineDash([]);
-    ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `800 38px ${FONT}`;
-    ctx.fillText(label, 0, kind === 'chance' ? 0 : -18); if (kind !== 'chance') ctx.fillText('CHEST', 0, 24);
-    ctx.restore();
+let ws = null;
+let backoff = 500;
+function connect() {
+  ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/mono/ws');
+  ws.onopen = () => { backoff = 500; ws.send(JSON.stringify({ type: 'hello', id: new URLSearchParams(location.search).get('as') })); };
+  ws.onmessage = (e) => {
+    const m = JSON.parse(e.data);
+    if (m.type === 'state') onState(m);
+    else if (m.type === 'error') toast(m.error);
   };
-  pile(C + 330, C + 330, Math.PI * 0.75, '#f28c28', 'CHANCE', 'chance');
-  pile(S - C - 330, S - C - 330, -Math.PI * 0.25, '#4aa3c7', 'COMMUNITY', 'chest');
-  ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.strokeRect(C, C, S - 2 * C, S - 2 * C); ctx.strokeRect(2, 2, S - 4, S - 4);
-  for (let i = 0; i < 40; i++) (i % 10 === 0 ? drawCorner : drawTile)(ctx, i);
-  return cv;
+  ws.onclose = () => { setTimeout(connect, backoff); backoff = Math.min(backoff * 2, 8000); };
 }
+const send = (m) => ws && ws.readyState === 1 && ws.send(JSON.stringify(m));
+const act = (action) => send({ type: 'act', action });
 
-// ---------- three.js scene ----------
-const stage = document.getElementById('stage');
-const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+/* ---------- three.js scene ---------- */
+
+const stage = $('stage');
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.toneMapping = THREE.NeutralToneMapping;
 renderer.shadowMap.enabled = true;
@@ -191,14 +56,12 @@ stage.prepend(renderer.domElement);
 
 const scene = new THREE.Scene();
 scene.environment = createPieceEnvironment(renderer);
-
 const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 100);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enablePan = false;
 controls.enableDamping = true;
 controls.minPolarAngle = 0.15;
 controls.maxPolarAngle = 1.05;
-controls.target.set(0, 0, 0);
 
 const sun = new THREE.DirectionalLight(0xffffff, 1.6);
 sun.position.set(-4, 10, 6);
@@ -209,7 +72,8 @@ sun.shadow.bias = -0.0005;
 sun.shadow.radius = 4;
 scene.add(sun, new THREE.HemisphereLight(0xffffff, 0x3a3060, 0.6));
 
-const tex = new THREE.CanvasTexture(await boardTexture());
+const boardCanvas = await boardTexture();
+const tex = new THREE.CanvasTexture(boardCanvas);
 tex.colorSpace = THREE.SRGBColorSpace;
 tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
 const slab = new THREE.Mesh(
@@ -224,45 +88,21 @@ top.position.y = 0.002;
 top.receiveShadow = true;
 scene.add(slab, top);
 
-// pieces come from pieces.js (token + floating profile marker), already sized for this board
-const pieces = PLAYERS.map((p) => {
-  const g = createPiece({ id: p.id, name: p.name, colour: p.colour, token: p.token, avatarUrl: p.photo });
-  scene.add(g);
-  return { p, mesh: g };
-});
-function placePieces() {
-  const byTile = {};
-  for (const pc of pieces) (byTile[pc.p.pos] ||= []).push(pc);
-  for (const group of Object.values(byTile)) {
-    group.forEach((pc, n) => {
-      const v = toWorld(tileCentre(pc.p.pos));
-      const side = Math.floor(pc.p.pos / 10);
-      // share a tile by standing one behind the other, across the tile's depth
-      const off = (n - (group.length - 1) / 2) * 0.55;
-      const inward = [[0, -1], [1, 0], [0, 1], [-1, 0]][side];
-      v.x += inward[0] * off; v.z += inward[1] * off;
-      pc.mesh.position.copy(v);
-    });
-  }
-}
-function paintFaces() {
-  for (const pc of pieces) pc.mesh.userData.setAvatar(pc.p.photo);
-}
-placePieces();
+const toWorld = ([x, y]) => new THREE.Vector3((x / S - 0.5) * BOARD, 0, (y / S - 0.5) * BOARD);
 
 // fit the whole board in view for any screen shape
 const corners = [];
 for (const x of [-1, 1]) for (const z of [-1, 1]) corners.push(new THREE.Vector3(x * BOARD / 2 * 1.02, 0, z * BOARD / 2 * 1.02), new THREE.Vector3(x * BOARD / 2, 1.2, z * BOARD / 2));
 function fit() {
   const w = stage.clientWidth, h = stage.clientHeight;
+  if (!w || !h) return;
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
-  // portrait screens look more from above so the board fills the height
   const tilt = THREE.MathUtils.clamp(0.55 + (camera.aspect - 0.6) * 0.5, 0.42, 0.68);
-  const VIEW_DIR = new THREE.Vector3(0, Math.cos(tilt), Math.sin(tilt));
+  const dir = new THREE.Vector3(0, Math.cos(tilt), Math.sin(tilt));
   const fits = (d) => {
-    camera.position.copy(VIEW_DIR).multiplyScalar(d);
+    camera.position.copy(dir).multiplyScalar(d);
     camera.lookAt(0, 0, 0); camera.updateMatrixWorld();
     return corners.every((c) => { const p = c.clone().project(camera); return Math.abs(p.x) < 0.96 && Math.abs(p.y) < 0.94; });
   };
@@ -276,31 +116,320 @@ function fit() {
 new ResizeObserver(fit).observe(stage);
 fit();
 
+/* ---------- pieces ---------- */
+
+const pieces = new Map(); // player id -> { mesh, shown: board index, path: [] }
+// where a piece stands: tiles are shared by standing in a line across the tile's depth;
+// in bed, pieces lie in the bed square instead of the "just visiting" strip
+function spot(i, n, count, inBed) {
+  if (i === 10) {
+    const [x, y] = inBed ? [C * 0.62, S - C * 0.62] : [C * 0.18 + n * 0.2 * C, S - C * 0.18];
+    return toWorld(inBed ? [x + (n - (count - 1) / 2) * C * 0.22, y] : [x, y]);
+  }
+  const off = (n - (count - 1) / 2) * C * 0.27;
+  return toWorld(tilePoint(i, 0, i % 10 === 0 ? off : off + C * 0.08));
+}
+function syncPieces() {
+  const g = game();
+  const want = new Set(g ? g.players.filter((p) => !p.bankrupt).map((p) => p.id) : []);
+  for (const [id, pc] of pieces) if (!want.has(id)) { scene.remove(pc.mesh); pieces.delete(id); }
+  if (!g) return;
+  for (const p of g.players) {
+    if (!want.has(p.id) || pieces.has(p.id)) continue;
+    const mesh = createPiece({ id: p.id, name: p.name, colour: colourFor(p.id), token: p.token, avatarUrl: photos[p.id] });
+    scene.add(mesh);
+    pieces.set(p.id, { mesh, shown: p.pos, path: [], from: null, to: null, t: 0 });
+  }
+}
+// queue the hops a piece makes: forward one tile at a time, straight there when sent to bed
+function queueMoves(events, before) {
+  for (const [id, pc] of pieces) {
+    let at = before ? (before.players.find((p) => p.id === id) || {}).pos : pc.shown;
+    if (at == null) continue;
+    for (const e of events) {
+      if (e.player !== id) continue;
+      if (e.type === 'jailed') { pc.path.push({ to: 10, glide: true }); at = 10; }
+      if (e.type === 'moved') {
+        const d = (e.to - at + 40) % 40;
+        if (d > 30) for (let k = 1; k <= 40 - d; k++) pc.path.push({ to: (at - k + 40) % 40 });
+        else for (let k = 1; k <= d; k++) pc.path.push({ to: (at + k) % 40 });
+        at = e.to;
+      }
+    }
+  }
+}
+function layoutPieces(dt) {
+  const g = game();
+  if (!g) return;
+  const byTile = {};
+  for (const [id, pc] of pieces) {
+    if (!pc.to && pc.path.length) { pc.from = pc.shown; pc.to = pc.path.shift(); pc.t = 0; }
+    const p = playerById(id);
+    const key = pc.to ? 'moving' : pc.shown + (pc.shown === 10 && p.inJail ? 'bed' : '');
+    (byTile[key] ||= []).push(pc);
+  }
+  for (const [key, list] of Object.entries(byTile)) {
+    list.forEach((pc, n) => {
+      if (key === 'moving') {
+        pc.t += dt / (pc.to.glide ? 0.7 : pc.path.length > 8 ? 0.11 : 0.2);
+        const k = Math.min(1, pc.t);
+        const a = spot(pc.from, 0, 1), b = spot(pc.to.to, 0, 1, pc.to.glide);
+        pc.mesh.position.lerpVectors(a, b, k);
+        pc.mesh.position.y = Math.sin(k * Math.PI) * (pc.to.glide ? 0.9 : 0.35);
+        if (k >= 1) { pc.shown = pc.to.to; pc.to = null; }
+        return;
+      }
+      const target = spot(pc.shown, n, list.length, key.endsWith('bed'));
+      pc.mesh.position.lerp(target, Math.min(1, dt * 10));
+      pc.mesh.position.y = 0;
+    });
+  }
+}
+
+/* ---------- houses and hotels ---------- */
+
+const buildings = new THREE.Group();
+scene.add(buildings);
+const houseMat = new THREE.MeshStandardMaterial({ color: 0x2fae5b, roughness: 0.5 });
+const hotelMat = new THREE.MeshStandardMaterial({ color: 0xe0322f, roughness: 0.5 });
+const unit = BOARD / S;
+function houseMesh(mat, wide) {
+  const g = new THREE.Group();
+  const w = (wide ? 0.34 : 0.15), h = 0.12;
+  const box = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.15), mat);
+  box.position.y = h / 2;
+  const roof = new THREE.Mesh(new THREE.CylinderGeometry(0, 0.11, 0.09, 4, 1), mat);
+  roof.rotation.y = Math.PI / 4;
+  roof.scale.x = wide ? 2.2 : 1;
+  roof.position.y = h + 0.045;
+  g.add(box, roof);
+  g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+  return g;
+}
+let buildKey = '';
+function syncBuildings() {
+  const g = game();
+  const key = g ? Object.entries(g.props).map(([i, p]) => i + ':' + p.buildings).join(',') : '';
+  if (key === buildKey) return;
+  buildKey = key;
+  buildings.clear();
+  if (!g) return;
+  for (const [k, pr] of Object.entries(g.props)) {
+    const i = Number(k);
+    if (!pr.buildings) continue;
+    const a = -Math.floor(i / 10) * Math.PI / 2;
+    const at = (x) => { const v = toWorld(tilePoint(i, x, -C / 2 + C * 0.11)); return v; };
+    if (pr.buildings === 5) {
+      const m = houseMesh(hotelMat, true); m.position.copy(at(0)); m.rotation.y = a; buildings.add(m);
+    } else {
+      for (let j = 0; j < pr.buildings; j++) {
+        const m = houseMesh(houseMat, false); m.position.copy(at((j - (pr.buildings - 1) / 2) * W * 0.23)); m.rotation.y = a; buildings.add(m);
+      }
+    }
+  }
+  void unit;
+}
+
+/* ---------- owner strips and mortgages on the board ---------- */
+
+let ownKey = '';
+async function syncOwners() {
+  const g = game();
+  const owners = {};
+  if (g) for (const [i, pr] of Object.entries(g.props)) if (pr.owner) owners[i] = { colour: colourFor(pr.owner), mortgaged: pr.mortgaged };
+  const key = JSON.stringify(owners);
+  if (key === ownKey) return;
+  ownKey = key;
+  await boardTexture(owners, boardCanvas);
+  tex.needsUpdate = true;
+}
+
+/* ---------- tapping a tile shows its card ---------- */
+
+const ray = new THREE.Raycaster();
+let down = null;
+renderer.domElement.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; });
+renderer.domElement.addEventListener('pointerup', (e) => {
+  if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return;
+  const r = renderer.domElement.getBoundingClientRect();
+  ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera);
+  const hit = ray.intersectObject(top)[0];
+  if (!hit) return;
+  const i = tileAt(hit.uv.x * S, (1 - hit.uv.y) * S);
+  if (i >= 0) showSpace(i);
+});
+
+/* ---------- render loop ---------- */
+
+let last = performance.now();
 renderer.setAnimationLoop((t) => {
+  const dt = Math.min(0.05, (t - last) / 1000);
+  last = t;
   controls.update();
-  for (const pc of pieces) pc.mesh.userData.update(camera, t / 1000);
+  layoutPieces(dt);
+  for (const pc of pieces.values()) pc.mesh.userData.update(camera, t / 1000);
   renderer.render(scene, camera);
 });
 
-// ---------- players ----------
-const playersEl = document.getElementById('players');
-const photoInput = document.getElementById('photo');
+/* ---------- deed cards ---------- */
+
+function deedHTML(i, { actions = false } = {}) {
+  const sp = SPACES[i];
+  const pr = game() && game().props[i];
+  const light = sp.kind === 'property' && LIGHT.has(sp.group);
+  const band = (sub) => `<div class="band${light ? ' light' : ''}"><small>${sub}</small><b>${esc(sp.name)}</b></div>`;
+  const row = (a, b, on) => `<div class="row${on ? ' on' : ''}"><span>${a}</span><b>${b}</b></div>`;
+  const foot = `<div class="foot"><span>Mortgage ${money(sp.price / 2)}</span><span>Price ${money(sp.price)}</span></div>`;
+  const b = pr ? pr.buildings : 0;
+  const stamp = pr && pr.mortgaged ? '<div class="stamp">Mortgaged</div>' : '';
+  const owner = pr && pr.owner ? `<div class="ownerdot" style="--c:${colourFor(pr.owner)}" title="${esc(nameOf(pr.owner))}"></div>` : '';
+  const card = (sub, body) => `<div class="deed" data-space="${i}" style="--g:${colourOf(sp)}"><div class="face"><div class="inner">${band(sub)}<div class="body">${body}</div>${foot}</div>${stamp}${owner}</div></div>`;
+  let html;
+  if (sp.kind === 'property') {
+    const r = sp.rent, h = GROUPS[sp.group].house;
+    const set = pr && pr.owner && SPACES.every((s, k) => s.kind !== 'property' || s.group !== sp.group || game().props[k].owner === pr.owner);
+    html = card('TITLE DEED', `<div class="row lead${pr && pr.owner && !b && !set ? ' on' : ''}"><span>Rent ${money(r[0])}</span></div>
+      ${row('Whole colour set', money(r[0] * 2), set && !b)}
+      ${row('With 1 house', money(r[1]), b === 1)}${row('With 2 houses', money(r[2]), b === 2)}
+      ${row('With 3 houses', money(r[3]), b === 3)}${row('With 4 houses', money(r[4]), b === 4)}
+      ${row('With a hotel', money(r[5]), b === 5)}${row('Houses cost', money(h) + ' each')}`);
+  } else if (sp.kind === 'station') {
+    const n = pr && pr.owner ? SPACES.filter((s, k) => s.kind === 'station' && game().props[k].owner === pr.owner).length : 0;
+    html = card('STATION', `<div class="icon">🚆</div>` + sp.rent.map((v, k) => row(`${k + 1} station${k ? 's' : ''} owned`, money(v), n === k + 1)).join(''));
+  } else {
+    html = card('UTILITY', `<div class="icon">${sp.icon === 'tv' ? '📺' : '🛵'}</div>
+      <div class="note">One utility owned: rent is 4 × the dice.</div><div class="note">Both owned: 10 × the dice.</div>`);
+  }
+  return actions ? `<div class="deedwrap">${html}<div class="deedacts">${deedActions(i)}</div></div>` : html;
+}
+// the build / sell / mortgage buttons for one of your cards, only the ones allowed right now
+function deedActions(i) {
+  const sp = SPACES[i];
+  const out = [];
+  const btn = (a, label, cls = '') => out.push(`<button class="mini ${cls}" data-act='${JSON.stringify(a)}'>${label}</button>`);
+  const pr = game().props[i];
+  if (legal('build', { space: i })) btn({ type: 'build', space: i }, (pr.buildings === 4 ? 'Hotel ' : 'House ') + money(GROUPS[sp.group].house), 'go');
+  if (legal('sellBuilding', { space: i })) btn({ type: 'sellBuilding', space: i }, 'Sell ' + (pr.buildings === 5 ? 'hotel' : 'house') + ' +' + money(GROUPS[sp.group].house / 2));
+  if (legal('mortgage', { space: i })) btn({ type: 'mortgage', space: i }, 'Mortgage +' + money(sp.price / 2));
+  if (legal('unmortgage', { space: i })) btn({ type: 'unmortgage', space: i }, 'Unmortgage ' + money(sp.price / 2 + Math.ceil(sp.price / 20)));
+  return out.join('');
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-act]');
+  if (!b) return;
+  e.stopPropagation();
+  act(JSON.parse(b.dataset.act));
+}, true);
+
+let mine = [];
+function renderDeeds() {
+  const g = game();
+  mine = g ? Object.entries(g.props).filter(([, p]) => p.owner === V.me).map(([i]) => Number(i)).sort((a, b) => a - b) : [];
+  $('deedlist').innerHTML = mine.length ? mine.map((i) => deedHTML(i, { actions: true })).join('') : '<p class="empty">Buy a property and its card lands here.</p>';
+  $('stubs').innerHTML = mine.map((i) => `<span class="stub"><i style="--g:${colourOf(SPACES[i])}"></i></span>`).join('');
+  $('tray').hidden = !mine.length;
+  renderStack();
+}
+
+/* ---------- mobile card stack ---------- */
+
+const PEEKING = 5;
+const sheet = $('sheet');
+const scroller = $('stackscroll');
+const view = $('stackview');
+let stackCards = [];
+let geo = null;
+let frontShown = -1;
+function renderStack() {
+  const keep = geo ? stackProgress() : null;
+  view.innerHTML = mine.map((i) => deedHTML(i)).join('');
+  stackCards = [...view.children];
+  $('snaps').innerHTML = mine.map(() => '<div class="snap"></div>').join('');
+  frontShown = -1;
+  if (!sheet.hidden) {
+    if (!mine.length) return closeStack();
+    layoutStack();
+    if (keep != null) scroller.scrollTop = (mine.length - 1 - Math.min(Math.round(keep), mine.length - 1)) * geo.step;
+    paintStack();
+  }
+}
+function layoutStack() {
+  const vh = scroller.clientHeight, vw = scroller.clientWidth;
+  if (!vh) return;
+  const peekFrac = 0.1;
+  const reserve = 70, below = 64; // close button above; the card's buttons below
+  const cw = Math.min(vw - 40, 420, (vh - reserve - below) / (1 + peekFrac * PEEKING) * 5 / 7);
+  const ch = cw * 7 / 5, peek = ch * peekFrac;
+  const topY = vh - below - ch;
+  geo = { vh, cw, ch, peek, top: topY, step: Math.round(ch * 0.55) };
+  scroller.style.setProperty('--vh', vh + 'px');
+  scroller.style.setProperty('--cw', cw + 'px');
+  scroller.style.setProperty('--top', topY + 'px');
+  scroller.style.setProperty('--step', geo.step + 'px');
+  paintStack();
+}
+function stackProgress() {
+  const lastI = mine.length - 1;
+  return Math.min(lastI, Math.max(0, lastI - scroller.scrollTop / geo.step));
+}
+function paintStack() {
+  if (!geo || !mine.length) return;
+  const progress = stackProgress();
+  stackCards.forEach((el, k) => {
+    const r = k - progress;
+    let y, scale = 1, opacity = 1, rot = 0;
+    if (r < 0) { y = -r * (geo.vh - geo.top + 40); rot = -r * 6; }
+    else {
+      y = -Math.min(r, PEEKING + 1) * geo.peek;
+      scale = 1 - Math.min(r, PEEKING + 1) * 0.035;
+      opacity = r <= PEEKING ? 1 : Math.max(0, PEEKING + 1 - r);
+    }
+    el.style.transform = `translateY(${y}px) scale(${scale}) rotate(${rot}deg)`;
+    el.style.opacity = opacity;
+    el.style.visibility = opacity > 0 ? '' : 'hidden';
+    el.style.zIndex = 1000 - k;
+  });
+  const front = Math.round(progress);
+  if (front !== frontShown) { frontShown = front; $('stackacts').innerHTML = deedActions(mine[front]); }
+}
+scroller.addEventListener('scroll', () => requestAnimationFrame(paintStack), { passive: true });
+new ResizeObserver(layoutStack).observe(scroller);
+$('stubs').onclick = () => { if (!mine.length) return; sheet.hidden = false; layoutStack(); scroller.scrollTop = (mine.length - 1) * geo.step; paintStack(); };
+function closeStack() {
+  sheet.classList.add('closing');
+  setTimeout(() => { sheet.hidden = true; sheet.classList.remove('closing'); }, 200);
+}
+$('sheetclose').onclick = closeStack;
+scroller.addEventListener('click', (e) => {
+  const front = stackCards[Math.round(stackProgress())];
+  const r = front && front.getBoundingClientRect();
+  if (!r || e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) closeStack();
+});
+
+/* ---------- players ---------- */
+
+const photoInput = $('photo');
 let photoFor = null;
 function renderPlayers() {
-  playersEl.innerHTML = '';
-  PLAYERS.forEach((p, n) => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'player' + (n === TURN ? ' turn' : '');
-    b.style.setProperty('--c', p.colour);
-    b.innerHTML = `<span class="avatar" style="${p.photo ? `background-image:url('${p.photo}')` : ''}"></span>
-      <span><div class="name">${p.name}</div><div class="cash">£${p.cash.toLocaleString('en-GB')}</div></span>
-      <span class="owned">${p.owned.map((i) => `<i style="--g:${colourOf(SPACES[i])}"></i>`).join('')}</span>
-      <span class="hint">Tap to change photo</span>`;
-    b.onclick = () => { photoFor = p; photoInput.click(); };
-    playersEl.append(b);
-  });
+  const g = game();
+  const list = g ? g.players : V.people.map((p) => ({ ...p, cash: null }));
+  $('players').innerHTML = list.map((p, n) => {
+    const owned = g ? Object.entries(g.props).filter(([, pr]) => pr.owner === p.id).map(([i]) => Number(i)) : [];
+    const turn = g && g.phase !== 'over' && n === g.current;
+    const badges = g ? [p.inJail ? '😴 in bed' : '', p.jailCards.length ? `💊×${p.jailCards.length}` : '', p.bankrupt ? 'bankrupt' : '', V.online.includes(p.id) ? '' : 'away'].filter(Boolean) : [];
+    return `<button type="button" class="player${turn ? ' turn' : ''}${p.bankrupt ? ' out' : ''}" data-id="${p.id}" style="--c:${colourFor(p.id)}">
+      <span class="avatar" style="${photos[p.id] ? `background-image:url('${photos[p.id]}')` : ''}"></span>
+      <span><div class="name">${esc(p.name)}${p.id === V.me ? ' <small>(you)</small>' : ''}</div>
+      <div class="cash">${p.cash == null ? (V.online.includes(p.id) ? 'here' : 'away') : money(p.cash)}${badges.length ? ' · ' + badges.join(' · ') : ''}</div></span>
+      <span class="owned">${owned.map((i) => `<i style="--g:${colourOf(SPACES[i])}"></i>`).join('')}</span>
+      ${p.id === V.me ? '<span class="hint">Tap to change photo</span>' : ''}</button>`;
+  }).join('');
 }
+$('players').addEventListener('click', (e) => {
+  const b = e.target.closest('.player');
+  if (!b || b.dataset.id !== V.me) return;
+  photoFor = b.dataset.id; photoInput.click();
+});
 photoInput.onchange = async () => {
   const file = photoInput.files[0];
   photoInput.value = '';
@@ -311,109 +440,218 @@ photoInput.onchange = async () => {
   const cv = document.createElement('canvas'); cv.width = cv.height = 256;
   const s = Math.min(img.width, img.height);
   cv.getContext('2d').drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, 256, 256);
-  photoFor.photo = cv.toDataURL('image/jpeg', 0.85);
-  localStorage.setItem('mono.photo.' + photoFor.id, photoFor.photo);
-  renderPlayers(); paintFaces();
+  photos[photoFor] = cv.toDataURL('image/jpeg', 0.85);
+  localStorage.setItem('mono.photo.' + photoFor, photos[photoFor]);
+  const pc = pieces.get(photoFor);
+  if (pc) pc.mesh.userData.setAvatar(photos[photoFor]);
+  renderPlayers();
 };
 
-// ---------- deeds ----------
-function colourOf(sp) {
-  if (sp.kind === 'property') return GROUPS[sp.group].colour;
-  if (sp.kind === 'station') return '#2b2840';
-  return '#7c7a8f';
-}
-const LIGHT = new Set([2, 6]);
-const money = (n) => '£' + n.toLocaleString('en-GB');
-function deedHTML(i) {
-  const sp = SPACES[i];
-  const light = sp.kind === 'property' && LIGHT.has(sp.group);
-  const band = (sub) => `<div class="band${light ? ' light' : ''}"><small>${sub}</small><b>${sp.name}</b></div>`;
-  const row = (a, b) => `<div class="row"><span>${a}</span><b>${b}</b></div>`;
-  const foot = `<div class="foot"><span>Mortgage ${money(sp.price / 2)}</span><span>Price ${money(sp.price)}</span></div>`;
-  const card = (sub, body) => `<div class="deed" style="--g:${colourOf(sp)}"><div class="face"><div class="inner">${band(sub)}<div class="body">${body}</div>${foot}</div></div></div>`;
-  if (sp.kind === 'property') {
-    const r = sp.rent, h = GROUPS[sp.group].house;
-    return card('TITLE DEED', `<div class="row lead"><span>Rent ${money(r[0])}</span></div>
-      ${row('Whole colour set', money(r[0] * 2))}
-      ${row('With 1 house', money(r[1]))}${row('With 2 houses', money(r[2]))}
-      ${row('With 3 houses', money(r[3]))}${row('With 4 houses', money(r[4]))}
-      ${row('With a hotel', money(r[5]))}${row('Houses cost', money(h) + ' each')}`);
-  }
-  if (sp.kind === 'station') {
-    return card('STATION', `<div class="icon">🚆</div>` + sp.rent.map((v, n) => row(`${n + 1} station${n ? 's' : ''} owned`, money(v))).join(''));
-  }
-  return card('UTILITY', `<div class="icon">${sp.icon === 'tv' ? '📺' : '🛵'}</div>
-    <div class="note">One utility owned: rent is 4 × the dice.</div><div class="note">Both owned: 10 × the dice.</div>`);
-}
-const mine = [...ME.owned].sort((a, b) => a - b);
-document.getElementById('deedlist').innerHTML = mine.map(deedHTML).join('');
-document.getElementById('stubs').innerHTML = mine.map((i) => `<span class="stub"><i style="--g:${colourOf(SPACES[i])}"></i></span>`).join('');
+/* ---------- dice ---------- */
 
-// ---------- mobile card stack ----------
-const PEEKING = 5;        // cards visible behind the top one
-const sheet = document.getElementById('sheet');
-const scroller = document.getElementById('stackscroll');
-const view = document.getElementById('stackview');
-view.innerHTML = mine.map(deedHTML).join('');
-const stackCards = [...view.children];
-document.getElementById('snaps').innerHTML = mine.map(() => '<div class="snap"></div>').join('');
-let geo = null;
-function layoutStack() {
-  const vh = scroller.clientHeight, vw = scroller.clientWidth;
-  if (!vh) return;
-  // the top card plus five colour strips above it must fit the height
-  const peekFrac = 0.1;
-  const reserve = 70; // keep the top bar and close button clear
-  const cw = Math.min(vw - 40, 420, (vh - reserve - 16) / (1 + peekFrac * PEEKING) * 5 / 7);
-  const ch = cw * 7 / 5, peek = ch * peekFrac;
-  const behind = peek * Math.min(PEEKING, mine.length - 1);
-  const top = vh - 16 - ch; // front card sits at the bottom, the others rise above it
-  void behind;
-  geo = { vh, cw, ch, peek, top, step: Math.round(ch * 0.55) };
-  scroller.style.setProperty('--vh', vh + 'px');
-  scroller.style.setProperty('--cw', cw + 'px');
-  scroller.style.setProperty('--top', top + 'px');
-  scroller.style.setProperty('--step', geo.step + 'px');
-  paintStack();
+const PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
+const dieHTML = (n) => `<span class="die">${Array.from({ length: 9 }, (_, k) => `<i${PIPS[n].includes(k) ? ' class="on"' : ''}></i>`).join('')}</span>`;
+let rollingUntil = 0;
+function diceHTML(d) { return d ? `<span class="dice${performance.now() < rollingUntil ? ' rolling' : ''}">${dieHTML(d[0])}${dieHTML(d[1])}</span>` : ''; }
+
+/* ---------- the action panel ---------- */
+
+function button(label, action, cls = '') {
+  return action ? `<button class="act ${cls}" data-act='${JSON.stringify(action)}'>${label}</button>` : '';
 }
-// dragging down pulls the front card off: the stack starts scrolled to the bottom,
-// and each step back up toward the top reveals the next card
-function stackProgress() {
-  const last = mine.length - 1;
-  return Math.min(last, Math.max(0, last - scroller.scrollTop / geo.step));
-}
-function paintStack() {
-  if (!geo) return;
-  const progress = stackProgress();
-  stackCards.forEach((el, k) => {
-    const r = k - progress;
-    let y, scale = 1, opacity = 1, rot = 0;
-    if (r < 0) { // dropping off the bottom
-      y = -r * (geo.vh - geo.top + 40);
-      rot = -r * 6;
-    } else {
-      y = -Math.min(r, PEEKING + 1) * geo.peek;
-      scale = 1 - Math.min(r, PEEKING + 1) * 0.035;
-      opacity = r <= PEEKING ? 1 : Math.max(0, PEEKING + 1 - r);
+function renderHud() {
+  const hud = $('hud');
+  const g = game();
+  if (!g) { hud.innerHTML = lobbyHTML(); return; }
+  const cur = g.players[g.current];
+  const mine = cur.id === V.me;
+  const me = meP();
+  let msg = '', btns = '';
+  const dice = diceHTML(g.turn.lastRoll);
+  switch (g.phase) {
+    case 'over':
+      msg = `<b>${g.winner === V.me ? 'You win! 🎉' : esc(nameOf(g.winner)) + ' wins!'}</b>`;
+      btns = `<button class="act go" data-new>New game</button>`;
+      break;
+    case 'preRoll':
+      if (mine) {
+        msg = me.inJail ? `You’re in bed (${me.jailTurns}/3 tries). Roll a double, pay ${money(50)}, or take an Elvanse.` : (g.turn.doubles ? 'Doubles! Roll again.' : 'Your turn.');
+        btns = button(me.inJail ? 'Roll for a double' : 'Roll', legal('roll') && { type: 'roll' }, 'go') +
+          button('Pay £50', legal('payJailFine') && { type: 'payJailFine' }) + button('Use Elvanse', legal('useJailCard') && { type: 'useJailCard' });
+      } else msg = `${esc(cur.name)}’s turn.`;
+      break;
+    case 'postRoll':
+      msg = mine ? 'Build, mortgage, or end your turn.' : `${esc(cur.name)} is finishing their turn.`;
+      if (mine) btns = button('End turn', legal('endTurn') && { type: 'endTurn' }, 'go');
+      break;
+    case 'buy': {
+      const sp = SPACES[g.pendingBuy];
+      msg = mine ? `Buy <b>${esc(sp.name)}</b> for ${money(sp.price)}?` : `${esc(cur.name)} is deciding on ${esc(sp.name)}.`;
+      if (mine) btns = button('Buy ' + money(sp.price), legal('buy') && { type: 'buy' }, 'go') + button('Auction it', { type: 'decline' }) + `<button class="act ghost" data-show="${sp.index}">Card</button>`;
+      break;
     }
-    el.style.transform = `translateY(${y}px) scale(${scale}) rotate(${rot}deg)`;
-    el.style.opacity = opacity;
-    el.style.visibility = opacity > 0 ? '' : 'hidden';
-    el.style.zIndex = 1000 - k;
-  });
+    case 'auction': {
+      const a = g.auction, sp = SPACES[a.space];
+      msg = `Auction: <b>${esc(sp.name)}</b>. ${a.highBidder ? `Top bid ${money(a.highBid)} by ${esc(youOr(a.highBidder))}` : 'No bids yet'}.`;
+      if (a.active.includes(V.me)) {
+        const cash = me.cash;
+        btns = [1, 10, 50, 100].map((k) => a.highBid + k).filter((v) => v <= cash).map((v) => button(money(v), { type: 'bid', amount: v }, 'go')).join('') +
+          button('Pass', legal('pass') && { type: 'pass' }) + `<button class="act ghost" data-show="${sp.index}">Card</button>`;
+      } else msg += ' You’re out.';
+      break;
+    }
+    case 'debt': {
+      const d = g.debts[0];
+      if (d.from === V.me) {
+        msg = `You owe ${money(d.amount)} to ${esc(nameOf(d.to))}${d.to ? '' : ''}. ${legal('payDebt') ? '' : 'Mortgage or sell to raise it.'}`;
+        btns = button('Pay ' + money(d.amount), legal('payDebt') && { type: 'payDebt' }, 'go') + button('Go bankrupt', legal('bankrupt') && { type: 'bankrupt' }, 'bad') +
+          (mine || true ? `<button class="act ghost" data-cards>Your cards</button>` : '');
+      } else msg = `${esc(nameOf(d.from))} owes ${money(d.amount)} and is raising the money.`;
+      break;
+    }
+    case 'mortgageChoice': {
+      const c = g.mortgageChoices.find((x) => x.player === V.me);
+      if (c) {
+        const sp = SPACES[c.space];
+        msg = `${esc(sp.name)} came to you mortgaged. Lift it now, or pay 10% interest and keep it mortgaged.`;
+        btns = button('Lift for ' + money(sp.price / 2 + Math.ceil(sp.price / 20)), legal('mortgageChoice', { space: c.space, unmortgage: true }) && { type: 'mortgageChoice', space: c.space, unmortgage: true }, 'go') +
+          button('Pay ' + money(Math.ceil(sp.price / 20)), { type: 'mortgageChoice', space: c.space, unmortgage: false });
+      } else msg = 'Waiting for a mortgage decision.';
+      break;
+    }
+  }
+  hud.innerHTML = `<div class="hudrow">${dice}<div class="msg">${msg}</div></div>${btns ? `<div class="btns">${btns}</div>` : ''}${lastLine ? `<div class="last">${lastLine}</div>` : ''}`;
 }
-scroller.addEventListener('scroll', () => requestAnimationFrame(paintStack), { passive: true });
-new ResizeObserver(layoutStack).observe(scroller);
-document.getElementById('stubs').onclick = () => { sheet.hidden = false; layoutStack(); scroller.scrollTop = (mine.length - 1) * geo.step; paintStack(); };
-function closeStack() {
-  sheet.classList.add('closing');
-  setTimeout(() => { sheet.hidden = true; sheet.classList.remove('closing'); }, 200);
-}
-document.getElementById('sheetclose').onclick = closeStack;
-// tapping anywhere that isn't the front card puts the cards away
-scroller.addEventListener('click', (e) => {
-  const front = stackCards[Math.round(stackProgress())];
-  const r = front && front.getBoundingClientRect();
-  if (!r || e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) closeStack();
+$('hud').addEventListener('click', (e) => {
+  if (e.target.closest('[data-new]')) return confirmNew();
+  if (e.target.closest('[data-cards]')) return innerWidth >= 900 ? null : $('stubs').click();
+  const s = e.target.closest('[data-show]');
+  if (s) return showSpace(Number(s.dataset.show));
+  const t = e.target.closest('[data-token]');
+  if (t) return send({ type: 'pick', token: t.dataset.token });
+  if (e.target.closest('[data-start]')) return send({ type: 'start' });
 });
-renderPlayers();
+
+/* ---------- lobby ---------- */
+
+function lobbyHTML() {
+  const other = V.people.find((p) => p.id !== V.me);
+  const taken = (t) => Object.entries(V.picks).find(([, v]) => v === t);
+  const tokens = V.tokens.map((t) => {
+    const by = taken(t);
+    const cls = by ? (by[0] === V.me ? 'picked' : 'taken') : '';
+    return `<button class="token ${cls}" data-token="${t}" ${by && by[0] !== V.me ? 'disabled' : ''} style="${by ? `--c:${colourFor(by[0])}` : ''}">
+      <span class="emoji">${TOKEN_LABEL[t][0]}</span><span>${TOKEN_LABEL[t][1]}</span>${by && by[0] !== V.me ? `<small>${esc(nameOf(by[0]))}</small>` : ''}</button>`;
+  }).join('');
+  return `<div class="lobby"><h2>New game</h2><p>Pick your piece. ${esc(other.name)} ${V.online.includes(other.id) ? 'is here' : 'isn’t here yet, but can join any time'}.</p>
+    <div class="tokens">${tokens}</div>
+    <button class="act go wide" data-start>Start the game</button>
+    <p class="small">Standard UK rules: £1,500 each, £200 for passing GO. Anything not picked is handed out at random.</p></div>`;
+}
+
+/* ---------- popups: a tile's card, a drawn card, confirm ---------- */
+
+const pop = $('pop');
+function openPop(html) { pop.innerHTML = `<div class="popcard">${html}</div>`; pop.hidden = false; }
+pop.addEventListener('click', (e) => {
+  if (e.target.closest('[data-new-yes]')) { send({ type: 'newGame' }); pop.hidden = true; return; }
+  if (e.target.closest('[data-act]')) return;
+  pop.hidden = true;
+});
+function showSpace(i) {
+  const sp = SPACES[i];
+  if (['property', 'station', 'utility'].includes(sp.kind)) {
+    const pr = game() && game().props[i];
+    const who = pr && pr.owner ? `<p class="popnote">Owned by ${esc(youOr(pr.owner))}${pr.buildings === 5 ? ' · hotel' : pr.buildings ? ` · ${pr.buildings} house${pr.buildings > 1 ? 's' : ''}` : ''}</p>` : '<p class="popnote">Not owned yet</p>';
+    openPop(`<div class="popdeed">${deedHTML(i)}</div>${who}`);
+  } else {
+    const sub = sp.kind === 'tax' ? 'Pay ' + money(sp.amount) : sp.kind === 'chance' || sp.kind === 'chest' ? 'Take a card' : sp.sub || '';
+    openPop(`<div class="note-card"><b>${esc(sp.kind === 'chest' ? 'Community Chest' : sp.name)}</b><span>${esc(sub)}</span></div>`);
+  }
+}
+function showDrawn(e) {
+  const deck = e.deck === 'chance' ? 'Chance' : 'Community Chest';
+  openPop(`<div class="drawn ${e.deck}"><small>${esc(youOr(e.player))} drew</small><b>${deck}</b><p>${esc(e.text)}</p><span class="tapclose">Tap to close</span></div>`);
+}
+function confirmNew() {
+  const g = game();
+  if (g && g.phase === 'over') return send({ type: 'newGame' });
+  openPop(`<div class="note-card"><b>Start a new game?</b><span>This game ends for both of you.</span><div class="btns"><button class="act bad" data-new-yes>End it</button><button class="act">Keep playing</button></div></div>`);
+}
+$('menu').onclick = () => (game() ? confirmNew() : null);
+
+/* ---------- event log ---------- */
+
+let lastLine = '';
+const log = [];
+function describe(e) {
+  const who = e.player && youOr(e.player);
+  const sp = (i) => esc(SPACES[i].name);
+  switch (e.type) {
+    case 'rolled': return `${who} rolled ${e.dice[0]} + ${e.dice[1]}`;
+    case 'passedGo': return `${who} passed GO, +${money(e.amount)}`;
+    case 'bought': return `${who} bought ${sp(e.space)} for ${money(e.amount)}`;
+    case 'paid': return `${youOr(e.from)} paid ${e.to ? esc(youOr(e.to).replace(/^You$/, 'you')) + ' ' : ''}${money(e.amount)}${e.reason === 'rent' ? ' rent' : e.reason && e.reason !== 'card' ? ' (' + esc(e.reason) + ')' : ''}`;
+    case 'jailed': return `${who} went to bed 😴`;
+    case 'threeDoubles': return `${who} rolled three doubles`;
+    case 'leftJail': return `${who} got out of bed${e.how === 'card' ? ' with an Elvanse' : e.how === 'paid' || e.how === 'fine' ? ' for £50' : ' with a double'}`;
+    case 'card': return `${who} drew “${esc(e.text)}”`;
+    case 'auctionStart': return `${sp(e.space)} is up for auction`;
+    case 'auctionWon': return `${who} won ${sp(e.space)} for ${money(e.amount)}`;
+    case 'auctionUnsold': return `Nobody bid on ${sp(e.space)}`;
+    case 'built': return `${who} built ${e.buildings === 5 ? 'a hotel' : 'a house'} on ${sp(e.space)}`;
+    case 'sold': return `${who} sold a building on ${sp(e.space)}`;
+    case 'mortgaged': return `${who} mortgaged ${sp(e.space)}`;
+    case 'unmortgaged': return `${who} unmortgaged ${sp(e.space)}`;
+    case 'bankrupt': return `${who} went bankrupt`;
+    case 'gameOver': return `${esc(youOr(e.winner))} won the game!`;
+    case 'started': return 'New game! Good luck 🐶';
+    case 'abandoned': return `${esc(youOr(e.by))} ended the game`;
+  }
+  return '';
+}
+function renderLog() {
+  $('log').innerHTML = log.slice(-40).reverse().map((l) => `<li>${l}</li>`).join('');
+}
+const toasts = $('toasts');
+function toast(text) {
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.innerHTML = text;
+  toasts.append(el);
+  setTimeout(() => el.classList.add('out'), 2600);
+  setTimeout(() => el.remove(), 3000);
+}
+
+/* ---------- state ---------- */
+
+function onState(m) {
+  prev = V && V.game;
+  V = m;
+  // the server's own numbers win (e.g. the Oyster fare is an engine option)
+  for (const sp of m.spaces) if (SPACES[sp.index] && sp.amount != null) SPACES[sp.index].amount = sp.amount;
+  if (!m.game) { for (const pc of pieces.values()) scene.remove(pc.mesh); pieces.clear(); }
+  syncPieces();
+  if (m.events.some((e) => e.type === 'started')) for (const pc of pieces.values()) { pc.path = []; pc.shown = 0; }
+  if (m.events.some((e) => e.type === 'rolled')) rollingUntil = performance.now() + 500;
+  // let the dice tumble before the pieces set off
+  const go = () => queueMoves(m.events, prev);
+  if (m.events.some((e) => e.type === 'rolled')) setTimeout(go, 500); else go();
+  for (const e of m.events) {
+    const line = describe(e);
+    if (line) { log.push(line); lastLine = line; }
+    if (e.type === 'card') setTimeout(() => showDrawn(e), 900);
+    if (['gameOver', 'bankrupt', 'started', 'abandoned'].includes(e.type)) toast(line);
+  }
+  if (m.events.some((e) => e.type === 'started' || e.type === 'abandoned')) { pop.hidden = true; }
+  $('menu').hidden = !m.game;
+  syncBuildings();
+  syncOwners();
+  renderPlayers();
+  renderDeeds();
+  renderHud();
+  renderLog();
+  if (performance.now() < rollingUntil) setTimeout(renderHud, 520);
+}
+
+connect();

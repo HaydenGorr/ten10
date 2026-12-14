@@ -17,11 +17,14 @@
   <header class="top">
     <a class="brand" href="/" aria-label="All games"><span class="mark" aria-hidden="true">‹</span>Games</a>
     <span class="title">Monopoly</span>
-    <span></span>
+    <button id="menu" class="iconbtn menu" type="button" hidden>New game</button>
   </header>
   <div class="layout">
-    <aside id="players" class="players"></aside>
-    <div id="stage" class="stage"></div>
+    <aside class="side">
+      <div id="players" class="players"></div>
+      <ol id="log" class="log"></ol>
+    </aside>
+    <div class="mid"><div id="stage" class="stage"><div id="toasts" class="toasts" aria-live="polite"></div></div><div id="hud" class="hud"></div></div>
     <aside id="deeds" class="deeds">
       <h2>Your properties</h2>
       <div id="deedlist" class="deedlist"></div>
@@ -32,8 +35,10 @@
   </div>
   <div id="sheet" class="sheet" hidden>
     <button id="sheetclose" class="sheet-close" type="button" aria-label="Put the cards away">✕</button>
+    <div id="stackacts" class="stackacts"></div>
     <div id="stackscroll" class="stack-scroll"><div id="stackview" class="stack-view"></div><div id="snaps"></div></div>
   </div>
+  <div id="pop" class="pop" hidden></div>
   <input id="photo" type="file" accept="image/*" hidden>
   <script type="module" src="/monopoly/app.js"></script>
 </body>
