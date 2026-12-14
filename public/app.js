@@ -274,6 +274,18 @@
 
   /* ================= home (every game on the site) ================= */
   // the little Battleships board drawn on its card: water, a ship, a miss and a hit
+  // a corner of the board: GO plus the brown and dark-blue sites either side
+  const MONO_ART = '<svg viewBox="0 0 70 70" width="70" height="70" aria-hidden="true">' +
+    '<rect width="70" height="70" fill="#f6f1e4"/>' +
+    '<rect x="0" y="0" width="70" height="70" fill="#e9e1f7"/><rect x="0" y="0" width="70" height="70" fill="none"/>' +
+    '<rect x="22" y="0" width="48" height="22" fill="#f6f1e4"/><rect x="0" y="22" width="22" height="48" fill="#f6f1e4"/><rect x="22" y="22" width="48" height="48" fill="#f6f1e4"/>' +
+    '<rect x="0" y="0" width="22" height="22" fill="#f6f1e4"/>' +
+    '<g stroke="#1d1a33" stroke-opacity=".45" stroke-width="1"><path d="M22 0V70M0 22H70M46 0V22M0 46H22"/></g>' +
+    '<rect x="22" y="15" width="24" height="7" fill="#8a5a3c"/><rect x="46" y="15" width="24" height="7" fill="#8a5a3c"/>' +
+    '<rect x="15" y="22" width="7" height="24" fill="#1f4fa3"/><rect x="15" y="46" width="7" height="24" fill="#1f4fa3"/>' +
+    '<rect x="22" y="22" width="48" height="48" fill="#efe7f9"/>' +
+    '<text x="46" y="54" font-family="Arial Black,sans-serif" font-size="20" font-weight="900" fill="#e0322f" text-anchor="middle" transform="rotate(-45 46 46)">GO</text>' +
+    '<circle cx="11" cy="11" r="6" fill="#8b5cf6"/><circle cx="11" cy="11" r="2.4" fill="#fff"/></svg>';
   const BS_ART = '<svg viewBox="0 0 70 70" width="70" height="70" aria-hidden="true">' +
     Array.from({ length: 25 }, (_, i) => {
       const x = (i % 5) * 14, y = Math.floor(i / 5) * 14;
@@ -299,10 +311,11 @@
     const wStart = h('a', { class: 'btn primary', href: '/wordle' }, 'Play');
     const wBot = h('button', { class: 'btn', onclick: () => start(wBot, '/api/rooms?bot=1', '/r/') }, '🤖 Play the bot');
     const bStart = h('a', { class: 'btn primary', href: '/battleships' }, 'Play');
+    const mStart = h('a', { class: 'btn primary', href: '/monopoly' }, 'Play');
     const nameLabel = h('span', { class: 'who' }, myName);
     const greet = h('h1', {}, `Hi ${myName}`);
     // a little "Rachel is here" line on each game card
-    const here = { wordle: h('div', { class: 'status', style: 'margin:8px 0 0;justify-content:flex-start' }), battleships: h('div', { class: 'status', style: 'margin:8px 0 0;justify-content:flex-start' }) };
+    const here = { wordle: h('div', { class: 'status', style: 'margin:8px 0 0;justify-content:flex-start' }), battleships: h('div', { class: 'status', style: 'margin:8px 0 0;justify-content:flex-start' }), monopoly: h('div', { class: 'status', style: 'margin:8px 0 0;justify-content:flex-start' }) };
     const pollPresence = async () => {
       if (!document.body.contains(greet)) return;
       try {
@@ -331,7 +344,12 @@
             h('div', { class: 'game-head' },
               h('div', { class: 'art', html: BS_ART }),
               h('div', {}, h('h2', {}, 'Battleships'), h('p', {}, 'Hide your fleet, then take turns firing. Sink all five ships to win.'))),
-            h('div', { class: 'game-actions' }, bStart), here.battleships)
+            h('div', { class: 'game-actions' }, bStart), here.battleships),
+          h('section', { class: 'card game' },
+            h('div', { class: 'game-head' },
+              h('div', { class: 'art', html: MONO_ART }),
+              h('div', {}, h('h2', {}, 'Monopoly'), h('p', {}, 'The Hayden and Rachel edition. Buy up London, build, and bankrupt each other.'))),
+            h('div', { class: 'game-actions' }, mStart), here.monopoly)
         )
       )
     );
