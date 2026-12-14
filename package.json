@@ -8,10 +8,13 @@
     "start": "node server.js",
     "test": "node test/run.js && node test/battleships.js && node test/gate.js && node test/monopoly.js"
   },
-  "engines": { "node": ">=18" },
+  "engines": {
+    "node": ">=18"
+  },
   "dependencies": {
     "compression": "^1.7.4",
     "express": "^4.19.2",
+    "three": "^0.187.0",
     "ws": "^8.18.0"
   }
 }
