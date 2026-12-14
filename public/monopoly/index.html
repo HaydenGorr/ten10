@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#13112b">
+  <title>Monopoly</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/monopoly/style.css">
+  <script type="importmap">
+    { "imports": { "three": "/vendor/three/build/three.module.js", "three/addons/": "/vendor/three/jsm/" } }
+  </script>
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="/" aria-label="All games"><span class="mark" aria-hidden="true">‹</span>Games</a>
+    <span class="title">Monopoly</span>
+    <button id="menu" class="iconbtn menu" type="button" hidden>New game</button>
+  </header>
+  <div class="layout">
+    <aside class="side">
+      <div id="players" class="players"></div>
+      <ol id="log" class="log"></ol>
+    </aside>
+    <div class="mid"><div id="stage" class="stage"><div id="toasts" class="toasts" aria-live="polite"></div></div><div id="hud" class="hud"></div></div>
+    <aside id="deeds" class="deeds">
+      <h2>Your properties</h2>
+      <div id="deedlist" class="deedlist"></div>
+    </aside>
+  </div>
+  <div id="tray" class="tray" aria-label="Your properties">
+    <button id="stubs" class="stubs" type="button" aria-label="Show your properties"></button>
+  </div>
+  <div id="sheet" class="sheet" hidden>
+    <button id="sheetclose" class="sheet-close" type="button" aria-label="Put the cards away">✕</button>
+    <div id="stackacts" class="stackacts"></div>
+    <div id="stackscroll" class="stack-scroll"><div id="stackview" class="stack-view"></div><div id="snaps"></div></div>
+  </div>
+  <div id="pop" class="pop" hidden></div>
+  <input id="photo" type="file" accept="image/*" hidden>
+  <script type="module" src="/monopoly/app.js"></script>
+</body>
+</html>
