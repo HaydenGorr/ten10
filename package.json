@@ -6,7 +6,7 @@
   "private": true,
   "scripts": {
     "start": "node server.js",
-    "test": "node test/run.js && node test/battleships.js && node test/gate.js && node test/monopoly.js && node test/monopoly-room.js"
+    "test": "node test/run.js && node test/battleships.js && node test/gate.js && node test/monopoly.js && node test/monopoly-store.js && node test/monopoly-room.js"
   },
   "engines": {
     "node": ">=18"
@@ -14,6 +14,7 @@
   "dependencies": {
     "compression": "^1.7.4",
     "express": "^4.19.2",
+    "pg": "^8.23.1",
     "three": "^0.187.0",
     "ws": "^8.18.0"
   }
