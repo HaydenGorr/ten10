@@ -6,7 +6,7 @@ const { board: B } = M;
 
 const at = (name) => B.SPACES.findIndex((s) => s.name === name);
 const ids = (n) => Array.from({ length: n }, (_, i) => ({ id: 'p' + i, name: 'P' + i }));
-const game = (n = 2, opts = {}) => M.createGame({ players: ids(n), seed: 1, shuffleOrder: false, ...opts });
+const game = (n = 2, opts = {}) => M.createGame({ players: ids(n), seed: 1, shuffleOrder: false, startingCash: 1500, ...opts }); // rule tests use the UK box's £1,500
 const pl = (s, id) => s.players.find((p) => p.id === id);
 function go(s, pid, action) {
   const r = M.act(s, pid, action);
@@ -25,7 +25,7 @@ const topCard = (s, deck, id) => { s.decks[deck] = [id, ...s.decks[deck].filter(
   assert.throws(() => M.createGame({ players: [{ id: 'a', kind: 'alien' }, { id: 'b' }] }));
   const s = M.createGame({ players: [...ids(7), { id: 'bot1', kind: 'bot' }], seed: 5 });
   assert.strictEqual(s.players.length, 8);
-  assert.ok(s.players.every((p) => p.cash === 1500 && p.pos === 0));
+  assert.ok(s.players.every((p) => p.cash === 2000 && p.pos === 0), 'house rule: £2,000 each');
   assert.strictEqual(s.players.find((p) => p.id === 'bot1').kind, 'bot');
   assert.strictEqual(Object.keys(s.props).length, 28);
   assert.strictEqual(B.SPACES.length, 40);
@@ -357,13 +357,18 @@ const topCard = (s, deck, id) => { s.decks[deck] = [id, ...s.decks[deck].filter(
   own(s, 'p0', 'Ben’s cookies');
   own(s, 'p1', 'Lola’s');
   s.props[3].mortgaged = true;
+  // house rule: a mortgaged site has to be unmortgaged before it can be traded
+  no(s, 'p0', { type: 'proposeTrade', to: 'p1', give: { cash: 100 }, get: { spaces: [3] } });
+  s = go(s, 'p1', { type: 'unmortgage', space: 3 });
   s = go(s, 'p0', { type: 'proposeTrade', to: 'p1', give: { cash: 100 }, get: { spaces: [3] } });
   no(s, 'p2', { type: 'acceptTrade', id: 1 });
+  // an offer that goes stale (mortgaged after it was sent) can't be accepted
+  s = go(s, 'p1', { type: 'mortgage', space: 3 });
+  no(s, 'p1', { type: 'acceptTrade', id: 1 });
+  s = go(s, 'p1', { type: 'unmortgage', space: 3 });
   s = go(s, 'p1', { type: 'acceptTrade', id: 1 });
   assert.strictEqual(s.props[3].owner, 'p0');
-  assert.strictEqual(s.phase, 'mortgageChoice');
-  s = go(s, 'p0', { type: 'mortgageChoice', space: 3, unmortgage: true });
-  assert.strictEqual(pl(s, 'p0').cash, 1500 - 100 - 33);
+  assert.strictEqual(pl(s, 'p0').cash, 1500 - 100);
   assert.ok(!s.props[3].mortgaged);
   assert.strictEqual(s.phase, 'preRoll');
   // no trading sites in a group with buildings
@@ -372,6 +377,41 @@ const topCard = (s, deck, id) => { s.decks[deck] = [id, ...s.decks[deck].filter(
   // can't offer what you don't have
   no(s, 'p2', { type: 'proposeTrade', to: 'p0', give: { cash: 5000 } });
   no(s, 'p2', { type: 'proposeTrade', to: 'p2', give: { cash: 5 } });
+}
+
+// ---- counter-offers, replacing offers, stale offers, Elvanse cards ----
+{
+  let s = game(3);
+  own(s, 'p0', 'Ben’s cookies');
+  own(s, 'p1', 'Lola’s');
+  pl(s, 'p1').jailCards.push('c-elvanse');
+  s = go(s, 'p0', { type: 'proposeTrade', to: 'p1', give: { cash: 50 }, get: { spaces: [3] } });
+  s = go(s, 'p0', { type: 'proposeTrade', to: 'p1', give: { cash: 80 }, get: { spaces: [3] } });
+  assert.strictEqual(s.trades.length, 1, 'a new offer to the same player replaces the old one');
+  assert.strictEqual(s.trades[0].give.cash, 80);
+  const id = s.trades[0].id;
+  // only the person it was sent to can counter
+  no(s, 'p0', { type: 'counterTrade', id, give: { spaces: [3] }, get: { cash: 150 } });
+  s = go(s, 'p1', { type: 'counterTrade', id, give: { spaces: [3], jailCards: ['c-elvanse'] }, get: { cash: 150 } });
+  assert.strictEqual(s.trades.length, 1);
+  const c = s.trades[0];
+  assert.ok(c.from === 'p1' && c.to === 'p0' && c.get.cash === 150);
+  s = go(s, 'p0', { type: 'acceptTrade', id: c.id });
+  assert.strictEqual(s.props[3].owner, 'p0');
+  assert.deepStrictEqual(pl(s, 'p0').jailCards, ['c-elvanse']);
+  assert.strictEqual(pl(s, 'p0').cash, 1350);
+  assert.strictEqual(pl(s, 'p1').cash, 1650);
+  // an offer that no longer adds up is dropped when another trade goes through
+  s = go(s, 'p2', { type: 'proposeTrade', to: 'p0', give: { cash: 10 }, get: { spaces: [1] } });
+  s = go(s, 'p1', { type: 'proposeTrade', to: 'p0', give: { cash: 20 }, get: { spaces: [1] } });
+  s = go(s, 'p0', { type: 'acceptTrade', id: s.trades[1].id });
+  assert.strictEqual(s.props[1].owner, 'p1');
+  assert.strictEqual(s.trades.length, 0);
+  // can't accept mid-auction, but can while raising money for a debt
+  s.auctions = [5]; // the next step opens an auction
+  s = go(s, 'p1', { type: 'proposeTrade', to: 'p0', give: { cash: 5 }, get: { jailCards: ['c-elvanse'] } });
+  assert.strictEqual(s.phase, 'auction');
+  no(s, 'p0', { type: 'acceptTrade', id: s.trades[0].id });
 }
 
 // ---- legal actions ----

@@ -422,11 +422,13 @@ function renderPlayers() {
       <span><div class="name">${esc(p.name)}${p.id === V.me ? ' <small>(you)</small>' : ''}</div>
       <div class="cash">${p.cash == null ? (V.online.includes(p.id) ? 'here' : 'away') : money(p.cash)}${badges.length ? ' · ' + badges.join(' · ') : ''}</div></span>
       <span class="owned">${owned.map((i) => `<i style="--g:${colourOf(SPACES[i])}"></i>`).join('')}</span>
-      ${p.id === V.me ? '<span class="hint">Tap to change photo</span>' : ''}</button>`;
+      ${p.id === V.me ? '<span class="hint">Tap to change photo</span>' : ''}
+      ${g && p.id !== V.me && !p.bankrupt && canTrade() ? '<span class="tradebtn">⇄ Trade</span>' : ''}</button>`;
   }).join('');
 }
 $('players').addEventListener('click', (e) => {
   const b = e.target.closest('.player');
+  if (b && b.dataset.id !== V.me && game()) return openTrade(b.dataset.id);
   if (!b || b.dataset.id !== V.me) return;
   photoFor = b.dataset.id; photoInput.click();
 });
@@ -505,7 +507,7 @@ function renderHud() {
       if (d.from === V.me) {
         msg = `You owe ${money(d.amount)} to ${esc(nameOf(d.to))}${d.to ? '' : ''}. ${legal('payDebt') ? '' : 'Mortgage or sell to raise it.'}`;
         btns = button('Pay ' + money(d.amount), legal('payDebt') && { type: 'payDebt' }, 'go') + button('Go bankrupt', legal('bankrupt') && { type: 'bankrupt' }, 'bad') +
-          (mine || true ? `<button class="act ghost" data-cards>Your cards</button>` : '');
+          `<button class="act ghost" data-cards>Your cards</button>` + (others().length ? '<button class="act ghost" data-trade>Trade</button>' : '');
       } else msg = `${esc(nameOf(d.from))} owes ${money(d.amount)} and is raising the money.`;
       break;
     }
@@ -520,13 +522,16 @@ function renderHud() {
       break;
     }
   }
-  hud.innerHTML = `<div class="hudrow">${dice}<div class="msg">${msg}</div></div>${btns ? `<div class="btns">${btns}</div>` : ''}${lastLine ? `<div class="last">${lastLine}</div>` : ''}`;
+  hud.innerHTML = offersBarHTML() + `<div class="hudrow">${dice}<div class="msg">${msg}</div></div>${btns ? `<div class="btns">${btns}</div>` : ''}${lastLine ? `<div class="last">${lastLine}</div>` : ''}`;
 }
 $('hud').addEventListener('click', (e) => {
   if (e.target.closest('[data-new]')) return confirmNew();
   if (e.target.closest('[data-cards]')) return innerWidth >= 900 ? null : $('stubs').click();
   const s = e.target.closest('[data-show]');
   if (s) return showSpace(Number(s.dataset.show));
+  const o = e.target.closest('[data-offer]');
+  if (o) return showOffer(Number(o.dataset.offer));
+  if (e.target.closest('[data-trade]')) return openTrade();
   const t = e.target.closest('[data-token]');
   if (t) return send({ type: 'pick', token: t.dataset.token });
   if (e.target.closest('[data-start]')) return send({ type: 'start' });
@@ -546,7 +551,7 @@ function lobbyHTML() {
   return `<div class="lobby"><h2>New game</h2><p>Pick your piece. ${esc(other.name)} ${V.online.includes(other.id) ? 'is here' : 'isn’t here yet, but can join any time'}.</p>
     <div class="tokens">${tokens}</div>
     <button class="act go wide" data-start>Start the game</button>
-    <p class="small">Standard UK rules: £1,500 each, £200 for passing GO. Anything not picked is handed out at random.</p></div>`;
+    <p class="small">UK rules with £2,000 each, £200 for passing GO. Anything not picked is handed out at random.</p></div>`;
 }
 
 /* ---------- popups: a tile's card, a drawn card, confirm ---------- */
@@ -556,6 +561,7 @@ function openPop(html) { pop.innerHTML = `<div class="popcard">${html}</div>`; p
 pop.addEventListener('click', (e) => {
   if (e.target.closest('[data-new-yes]')) { send({ type: 'newGame' }); pop.hidden = true; return; }
   if (e.target.closest('[data-act]')) return;
+  if (e.target.closest('.offer') && !e.target.closest('[data-closeoffer]')) return;
   pop.hidden = true;
 });
 function showSpace(i) {
@@ -607,6 +613,10 @@ function describe(e) {
     case 'gameOver': return `${esc(youOr(e.winner))} won the game!`;
     case 'started': return 'New game! Good luck 🐶';
     case 'abandoned': return `${esc(youOr(e.by))} ended the game`;
+    case 'tradeProposed': return `${esc(youOr(e.from))} sent ${esc(youOr(e.to).replace(/^You$/, 'you'))} ${e.counter ? 'a counter-offer' : 'a trade offer'}`;
+    case 'tradeDone': { const [a, b] = e.to === V.me ? [e.to, e.from] : [e.from, e.to]; return `${esc(youOr(a))} and ${esc(youOr(b).replace(/^You$/, 'you'))} traded 🤝`; }
+    case 'tradeDeclined': return e.countered ? '' : 'Trade offer declined';
+    case 'tradeCancelled': return 'Trade offer withdrawn';
   }
   return '';
 }
@@ -621,6 +631,210 @@ function toast(text) {
   toasts.append(el);
   setTimeout(() => el.classList.add('out'), 2600);
   setTimeout(() => el.remove(), 3000);
+}
+
+/* ---------- trading ---------- */
+
+// The trade screen: pick what each side puts in (cash, sites, Elvanse cards), send it,
+// and the other player accepts, declines or sends a counter-offer back. The engine
+// checks every rule again (no sites from a group with buildings, mortgages carry over).
+const tradeEl = $('trade');
+let T = null;           // the offer being written: { to, give, get, counter }
+let viewing = null;     // id of the offer open in the reader
+const seenOffers = new Set();
+const blank = () => ({ cash: 0, spaces: [], jailCards: [] });
+const others = () => (game() ? game().players.filter((p) => p.id !== V.me && !p.bankrupt) : []);
+const canTrade = () => game() && game().phase !== 'over' && meP() && !meP().bankrupt;
+const ownedBy = (pid) => Object.entries(game().props).filter(([, pr]) => pr.owner === pid).map(([i]) => Number(i)).sort((a, b) => a - b);
+// sites in a colour group with any houses can't change hands until they're sold
+// and mortgaged sites have to be unmortgaged first (house rule)
+const hasHouses = (i) => SPACES[i].kind === 'property' && SPACES.some((s, k) => s.kind === 'property' && s.group === SPACES[i].group && game().props[k].buildings);
+const blocked = (i) => game().props[i].mortgaged || hasHouses(i);
+
+function chipHTML(i, { on = false, pick = null, off = false } = {}) {
+  const sp = SPACES[i];
+  const pr = game().props[i];
+  const tag = pr.mortgaged ? '<em>Mortgaged</em>' : off ? '<em>Has houses</em>' : `<small>${money(sp.price)}</small>`;
+  const why = pr.mortgaged ? 'Unmortgage it before trading' : 'Sell the houses on this colour group first';
+  const attrs = pick && !off ? `data-pick="${pick}" data-space="${i}"` : '';
+  return `<${pick ? 'button type="button"' : 'div'} class="tchip${on ? ' on' : ''}${off ? ' off' : ''}${pr.mortgaged ? ' mort' : ''}" ${attrs} style="--g:${colourOf(sp)}" ${off ? `disabled title="${why}"` : ''}>
+    <i></i><span>${esc(sp.name)}</span>${tag}</${pick ? 'button' : 'div'}>`;
+}
+const pillHTML = (id, { on = false, pick = null } = {}) => `<${pick ? `button type="button" data-pick="${pick}" data-card="${id}"` : 'div'} class="tchip pill${on ? ' on' : ''}" style="--g:#7c3aed"><i>💊</i><span>Elvanse card</span><small>Get out of bed free</small></${pick ? 'button' : 'div'}>`;
+
+function sideHTML(key, pid) {
+  const side = T[key];
+  const p = playerById(pid);
+  const spaces = ownedBy(pid);
+  const who = pid === V.me ? 'You give' : `${esc(p.name)} gives`;
+  return `<section class="tside" style="--c:${colourFor(pid)}">
+    <header><span class="avatar" style="${photos[pid] ? `background-image:url('${photos[pid]}')` : ''}"></span><b>${who}</b><small>has ${money(p.cash)}</small></header>
+    <label class="tcash"><span>£</span><input type="number" inputmode="numeric" min="0" max="${p.cash}" step="10" value="${side.cash || ''}" placeholder="0" data-cash="${key}" aria-label="${who}: cash">
+      <button type="button" data-bump="${key}" data-by="-50">−50</button><button type="button" data-bump="${key}" data-by="50">+50</button></label>
+    <div class="tchips">${spaces.map((i) => chipHTML(i, { on: side.spaces.includes(i), pick: key, off: blocked(i) })).join('')}
+      ${p.jailCards.map((c) => pillHTML(c, { on: side.jailCards.includes(c), pick: key })).join('')}
+      ${!spaces.length && !p.jailCards.length ? '<p class="tnone">No properties yet</p>' : ''}</div>
+  </section>`;
+}
+
+function summary(side) {
+  const bits = [];
+  if (side.cash) bits.push(money(side.cash));
+  for (const i of side.spaces) bits.push(esc(SPACES[i].name));
+  if (side.jailCards.length) bits.push(side.jailCards.length > 1 ? `${side.jailCards.length} Elvanse cards` : 'an Elvanse card');
+  return bits.length ? bits.join(', ') : 'nothing';
+}
+
+function openTrade(to, counterOf = null) {
+  if (!canTrade()) return;
+  const list = others();
+  if (!list.length) return;
+  T = { to: to || list[0].id, give: blank(), get: blank(), counter: null };
+  if (counterOf) {
+    // start the counter from the offer as it stands, seen from your side
+    const t = game().trades.find((x) => x.id === counterOf);
+    if (t) T = { to: t.from, give: structuredClone(t.get), get: structuredClone(t.give), counter: t.id };
+  }
+  pop.hidden = true;
+  renderTrade();
+  tradeEl.hidden = false;
+}
+function closeTrade() { T = null; tradeEl.hidden = true; }
+
+function renderTrade() {
+  if (!T) return;
+  if (!playerById(T.to) || playerById(T.to).bankrupt) return closeTrade();
+  // drop anything that has changed hands since you picked it
+  for (const [key, pid] of [['give', V.me], ['get', T.to]]) {
+    const s = T[key], p = playerById(pid);
+    s.spaces = s.spaces.filter((i) => game().props[i].owner === pid && !blocked(i));
+    s.jailCards = s.jailCards.filter((c) => p.jailCards.includes(c));
+    s.cash = Math.min(s.cash, p.cash);
+  }
+  const them = playerById(T.to);
+  const tabs = others().length > 1 && !T.counter
+    ? `<div class="ttabs">${others().map((p) => `<button type="button" class="${p.id === T.to ? 'on' : ''}" data-to="${p.id}" style="--c:${colourFor(p.id)}">${esc(p.name)}</button>`).join('')}</div>` : '';
+  tradeEl.innerHTML = `<div class="tpanel" role="dialog" aria-label="Trade">
+    <div class="thead"><h2>${T.counter ? `Counter ${esc(them.name)}’s offer` : `Trade with ${esc(them.name)}`}</h2><button type="button" class="tclose" data-tclose aria-label="Close">✕</button></div>
+    ${tabs}
+    <div class="tsides">${sideHTML('give', V.me)}<div class="tswap" aria-hidden="true">⇄</div>${sideHTML('get', T.to)}</div>
+    <div class="tfoot"><p class="tsum"></p><div class="btns"><button type="button" class="act" data-tclose>Cancel</button><button type="button" class="act go" data-send>${T.counter ? 'Send counter-offer' : 'Send offer'}</button></div></div>
+  </div>`;
+  updateTradeSummary();
+}
+function updateTradeSummary() {
+  const sum = tradeEl.querySelector('.tsum');
+  if (!sum) return;
+  const them = playerById(T.to);
+  const empty = !T.give.cash && !T.get.cash && !T.give.spaces.length && !T.get.spaces.length && !T.give.jailCards.length && !T.get.jailCards.length;
+  sum.innerHTML = empty ? 'Tap what each of you puts in.' :
+    `You give <b>${summary(T.give)}</b> and get <b>${summary(T.get)}</b> from ${esc(them.name)}.`;
+  const mortgaged = [V.me, T.to].flatMap(ownedBy).filter((i) => game().props[i].mortgaged);
+  if (mortgaged.length) sum.innerHTML += '<br><small>Mortgaged properties have to be unmortgaged before they can be traded.</small>';
+  tradeEl.querySelector('[data-send]').disabled = empty;
+}
+tradeEl.addEventListener('click', (e) => {
+  if (e.target === tradeEl || e.target.closest('[data-tclose]')) return closeTrade();
+  const to = e.target.closest('[data-to]');
+  if (to) { T.to = to.dataset.to; T.get = blank(); return renderTrade(); }
+  const pick = e.target.closest('[data-pick]');
+  if (pick) {
+    const side = T[pick.dataset.pick];
+    const [list, v] = pick.dataset.space != null ? [side.spaces, Number(pick.dataset.space)] : [side.jailCards, pick.dataset.card];
+    const k = list.indexOf(v);
+    if (k >= 0) list.splice(k, 1); else list.push(v);
+    pick.classList.toggle('on', k < 0);
+    return updateTradeSummary();
+  }
+  const bump = e.target.closest('[data-bump]');
+  if (bump) {
+    const key = bump.dataset.bump;
+    const max = playerById(key === 'give' ? V.me : T.to).cash;
+    T[key].cash = Math.max(0, Math.min(max, (T[key].cash || 0) + Number(bump.dataset.by)));
+    tradeEl.querySelector(`[data-cash="${key}"]`).value = T[key].cash || '';
+    return updateTradeSummary();
+  }
+  if (e.target.closest('[data-send]')) {
+    const offer = { give: T.give, get: T.get };
+    act(T.counter ? { type: 'counterTrade', id: T.counter, ...offer } : { type: 'proposeTrade', to: T.to, ...offer });
+    closeTrade();
+  }
+});
+tradeEl.addEventListener('input', (e) => {
+  const key = e.target.dataset.cash;
+  if (!key) return;
+  const max = playerById(key === 'give' ? V.me : T.to).cash;
+  T[key].cash = Math.max(0, Math.min(max, Math.floor(Number(e.target.value) || 0)));
+  updateTradeSummary();
+});
+tradeEl.addEventListener('change', (e) => { const key = e.target.dataset.cash; if (key) e.target.value = T[key].cash || ''; });
+
+// reading an offer: what you'd get, what you'd give, and the three answers
+function offerHTML(t) {
+  const mineOut = t.from === V.me;
+  const them = playerById(mineOut ? t.to : t.from);
+  const youGet = mineOut ? t.get : t.give, youGive = mineOut ? t.give : t.get;
+  const list = (side) => {
+    const items = [side.cash ? `<div class="tchip cash"><i>£</i><span>${money(side.cash)}</span><small>cash</small></div>` : '',
+      ...side.spaces.map((i) => chipHTML(i)), ...side.jailCards.map((c) => pillHTML(c))].filter(Boolean);
+    return items.length ? items.join('') : '<p class="tnone">Nothing</p>';
+  };
+  const canAccept = legal('acceptTrade', { id: t.id });
+  const btns = mineOut
+    ? `<button type="button" class="act" data-act='${JSON.stringify({ type: 'cancelTrade', id: t.id })}'>Withdraw offer</button><button type="button" class="act ghost" data-closeoffer>Close</button>`
+    : `<button type="button" class="act go" ${canAccept ? `data-act='${JSON.stringify({ type: 'acceptTrade', id: t.id })}'` : 'disabled'}>Accept</button>
+       <button type="button" class="act" data-counter="${t.id}">Counter</button>
+       <button type="button" class="act bad" data-act='${JSON.stringify({ type: 'declineTrade', id: t.id })}'>Decline</button>`;
+  return `<div class="offer" style="--c:${colourFor(them.id)}">
+    <header><span class="avatar" style="${photos[them.id] ? `background-image:url('${photos[them.id]}')` : ''}"></span>
+      <b>${mineOut ? `Your offer to ${esc(them.name)}` : `${esc(them.name)} ${t.counterOf ? 'sent a counter-offer' : 'wants to trade'}`}</b></header>
+    <div class="ocols"><div><h3>You get</h3><div class="tchips">${list(youGet)}</div></div><div><h3>You give</h3><div class="tchips">${list(youGive)}</div></div></div>
+    ${!mineOut && !canAccept ? '<p class="onote">You can accept once the current step (auction, buying) is done.</p>' : ''}
+    ${mineOut ? `<p class="onote">Waiting for ${esc(them.name)} to answer.</p>` : ''}
+    <div class="btns">${btns}</div></div>`;
+}
+function showOffer(id) {
+  const t = game().trades.find((x) => x.id === id);
+  if (!t) return;
+  viewing = id;
+  openPop(offerHTML(t));
+  pop.firstChild.classList.add('wide');
+}
+function refreshOffer() {
+  if (viewing == null || pop.hidden) { viewing = null; return; }
+  const t = game() && game().trades.find((x) => x.id === viewing);
+  if (!t) { pop.hidden = true; viewing = null; return; }
+  pop.firstChild.innerHTML = offerHTML(t);
+}
+pop.addEventListener('click', (e) => {
+  const c = e.target.closest('[data-counter]');
+  if (c) { e.stopPropagation(); viewing = null; return openTrade(null, Number(c.dataset.counter)); }
+}, true);
+
+// the strip above the action panel listing open offers
+function offersBarHTML() {
+  const g = game();
+  if (!g || !g.trades.length) return '';
+  return g.trades.filter((t) => t.to === V.me || t.from === V.me).map((t) => {
+    const inbound = t.to === V.me;
+    const other = inbound ? t.from : t.to;
+    return `<button type="button" class="offerbar${inbound ? ' in' : ''}" data-offer="${t.id}" style="--c:${colourFor(other)}">
+      <span>${inbound ? `🤝 <b>${esc(nameOf(other))}</b> sent you an offer` : `Offer sent to <b>${esc(nameOf(other))}</b>, waiting…`}</span><u>${inbound ? 'Look' : 'View'}</u></button>`;
+  }).join('');
+}
+
+function onTradeState(events) {
+  const g = game();
+  if (!g) { closeTrade(); return; }
+  if (T) renderTrade();
+  refreshOffer();
+  // a new offer for you pops straight up
+  for (const t of g.trades) {
+    if (seenOffers.has(t.id)) continue;
+    seenOffers.add(t.id);
+    const fresh = events.some((e) => e.type === 'tradeProposed' && e.id === t.id);
+    if (fresh && t.to === V.me && !T && pop.hidden) showOffer(t.id);
+  }
 }
 
 /* ---------- state ---------- */
@@ -641,7 +855,7 @@ function onState(m) {
     const line = describe(e);
     if (line) { log.push(line); lastLine = line; }
     if (e.type === 'card') setTimeout(() => showDrawn(e), 900);
-    if (['gameOver', 'bankrupt', 'started', 'abandoned'].includes(e.type)) toast(line);
+    if (['gameOver', 'bankrupt', 'started', 'abandoned', 'tradeDone', 'tradeDeclined'].includes(e.type) && line) toast(line);
   }
   if (m.events.some((e) => e.type === 'started' || e.type === 'abandoned')) { pop.hidden = true; }
   $('menu').hidden = !m.game;
@@ -651,6 +865,7 @@ function onState(m) {
   renderDeeds();
   renderHud();
   renderLog();
+  onTradeState(m.events);
   if (performance.now() < rollingUntil) setTimeout(renderHud, 520);
 }
 
