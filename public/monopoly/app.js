@@ -647,14 +647,17 @@ const others = () => (game() ? game().players.filter((p) => p.id !== V.me && !p.
 const canTrade = () => game() && game().phase !== 'over' && meP() && !meP().bankrupt;
 const ownedBy = (pid) => Object.entries(game().props).filter(([, pr]) => pr.owner === pid).map(([i]) => Number(i)).sort((a, b) => a - b);
 // sites in a colour group with any houses can't change hands until they're sold
-const blocked = (i) => SPACES[i].kind === 'property' && SPACES.some((s, k) => s.kind === 'property' && s.group === SPACES[i].group && game().props[k].buildings);
+// and mortgaged sites have to be unmortgaged first (house rule)
+const hasHouses = (i) => SPACES[i].kind === 'property' && SPACES.some((s, k) => s.kind === 'property' && s.group === SPACES[i].group && game().props[k].buildings);
+const blocked = (i) => game().props[i].mortgaged || hasHouses(i);
 
 function chipHTML(i, { on = false, pick = null, off = false } = {}) {
   const sp = SPACES[i];
   const pr = game().props[i];
   const tag = pr.mortgaged ? '<em>Mortgaged</em>' : off ? '<em>Has houses</em>' : `<small>${money(sp.price)}</small>`;
+  const why = pr.mortgaged ? 'Unmortgage it before trading' : 'Sell the houses on this colour group first';
   const attrs = pick && !off ? `data-pick="${pick}" data-space="${i}"` : '';
-  return `<${pick ? 'button type="button"' : 'div'} class="tchip${on ? ' on' : ''}${off ? ' off' : ''}${pr.mortgaged ? ' mort' : ''}" ${attrs} style="--g:${colourOf(sp)}" ${off ? 'disabled title="Sell the houses on this colour group first"' : ''}>
+  return `<${pick ? 'button type="button"' : 'div'} class="tchip${on ? ' on' : ''}${off ? ' off' : ''}${pr.mortgaged ? ' mort' : ''}" ${attrs} style="--g:${colourOf(sp)}" ${off ? `disabled title="${why}"` : ''}>
     <i></i><span>${esc(sp.name)}</span>${tag}</${pick ? 'button' : 'div'}>`;
 }
 const pillHTML = (id, { on = false, pick = null } = {}) => `<${pick ? `button type="button" data-pick="${pick}" data-card="${id}"` : 'div'} class="tchip pill${on ? ' on' : ''}" style="--g:#7c3aed"><i>💊</i><span>Elvanse card</span><small>Get out of bed free</small></${pick ? 'button' : 'div'}>`;
@@ -724,10 +727,10 @@ function updateTradeSummary() {
   if (!sum) return;
   const them = playerById(T.to);
   const empty = !T.give.cash && !T.get.cash && !T.give.spaces.length && !T.get.spaces.length && !T.give.jailCards.length && !T.get.jailCards.length;
-  const notes = [...T.get.spaces].filter((i) => game().props[i].mortgaged).map((i) => SPACES[i]);
   sum.innerHTML = empty ? 'Tap what each of you puts in.' :
-    `You give <b>${summary(T.give)}</b> and get <b>${summary(T.get)}</b> from ${esc(them.name)}.` +
-    (notes.length ? `<br><small>${notes.map((sp) => esc(sp.name)).join(', ')} ${notes.length > 1 ? 'are' : 'is'} mortgaged: you’ll pay 10% interest (${money(notes.reduce((n, sp) => n + Math.ceil(sp.price / 20), 0))}) or lift ${notes.length > 1 ? 'them' : 'it'}.</small>` : '');
+    `You give <b>${summary(T.give)}</b> and get <b>${summary(T.get)}</b> from ${esc(them.name)}.`;
+  const mortgaged = [V.me, T.to].flatMap(ownedBy).filter((i) => game().props[i].mortgaged);
+  if (mortgaged.length) sum.innerHTML += '<br><small>Mortgaged properties have to be unmortgaged before they can be traded.</small>';
   tradeEl.querySelector('[data-send]').disabled = empty;
 }
 tradeEl.addEventListener('click', (e) => {
@@ -776,7 +779,6 @@ function offerHTML(t) {
       ...side.spaces.map((i) => chipHTML(i)), ...side.jailCards.map((c) => pillHTML(c))].filter(Boolean);
     return items.length ? items.join('') : '<p class="tnone">Nothing</p>';
   };
-  const mort = youGet.spaces.filter((i) => game().props[i].mortgaged);
   const canAccept = legal('acceptTrade', { id: t.id });
   const btns = mineOut
     ? `<button type="button" class="act" data-act='${JSON.stringify({ type: 'cancelTrade', id: t.id })}'>Withdraw offer</button><button type="button" class="act ghost" data-closeoffer>Close</button>`
@@ -787,7 +789,6 @@ function offerHTML(t) {
     <header><span class="avatar" style="${photos[them.id] ? `background-image:url('${photos[them.id]}')` : ''}"></span>
       <b>${mineOut ? `Your offer to ${esc(them.name)}` : `${esc(them.name)} ${t.counterOf ? 'sent a counter-offer' : 'wants to trade'}`}</b></header>
     <div class="ocols"><div><h3>You get</h3><div class="tchips">${list(youGet)}</div></div><div><h3>You give</h3><div class="tchips">${list(youGive)}</div></div></div>
-    ${mort.length ? `<p class="onote">${mort.map((i) => esc(SPACES[i].name)).join(', ')} ${mort.length > 1 ? 'come' : 'comes'} mortgaged: you’ll pay 10% interest or lift the mortgage straight away.</p>` : ''}
     ${!mineOut && !canAccept ? '<p class="onote">You can accept once the current step (auction, buying) is done.</p>' : ''}
     ${mineOut ? `<p class="onote">Waiting for ${esc(them.name)} to answer.</p>` : ''}
     <div class="btns">${btns}</div></div>`;
