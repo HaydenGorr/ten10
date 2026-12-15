@@ -204,3 +204,75 @@ body:has(.sheet:not([hidden])) .tray { visibility: hidden; }
 .stackacts .mini { font-size: 14px; padding: 9px 12px; background: rgba(19,17,43,.85); }
 .stackacts .mini.go { background: var(--grad); }
 .tray[hidden] { display: none; }
+
+/* ---------- trading ---------- */
+.player .tradebtn { margin-left: auto; flex: none; font-size: 12px; font-weight: 700; padding: 5px 9px; border-radius: 999px; background: color-mix(in srgb, var(--c) 30%, transparent); border: 1px solid var(--c); white-space: nowrap; }
+.player:has(.tradebtn) { cursor: pointer; }
+@media (min-width: 900px) and (min-aspect-ratio: 1/1) { .player .tradebtn { margin-left: 0; order: 5; width: 100%; text-align: center; padding: 7px; font-size: 13px; } }
+
+.trade { position: fixed; inset: 0; z-index: 25; background: rgba(10,8,30,.6); backdrop-filter: blur(4px); display: flex; align-items: flex-end; justify-content: center; animation: fade .15s; }
+.trade[hidden] { display: none; }
+.tpanel { width: 100%; max-height: calc(100% - 24px - env(safe-area-inset-top)); display: flex; flex-direction: column; background: var(--panel-solid); border: 1px solid var(--line); border-radius: 22px 22px 0 0; padding: 14px 14px calc(12px + env(safe-area-inset-bottom)); box-shadow: 0 -20px 50px rgba(0,0,0,.5); animation: rise .3s cubic-bezier(.2,.9,.3,1.05); }
+.thead { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex: none; }
+.thead h2 { margin: 0; font-size: 20px; }
+.tclose { width: 36px; height: 36px; border-radius: 50%; background: var(--panel); border: 1px solid var(--line); }
+.ttabs { display: flex; gap: 6px; margin-top: 10px; overflow-x: auto; flex: none; }
+.ttabs button { padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: none; font-weight: 600; font-size: 14px; }
+.ttabs button.on { border-color: var(--c); background: color-mix(in srgb, var(--c) 28%, transparent); }
+.tsides { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; margin: 12px -4px 0; padding: 0 4px; }
+.tswap { align-self: center; width: 34px; height: 34px; margin: -18px 0; border-radius: 50%; background: var(--grad); display: grid; place-items: center; font-weight: 800; z-index: 1; box-shadow: 0 4px 12px rgba(0,0,0,.4); transform: rotate(90deg); }
+.tside { background: rgba(255,255,255,.04); border: 1px solid var(--line); border-top: 3px solid var(--c); border-radius: 16px; padding: 12px; }
+.tside header, .offer header { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.tside header .avatar, .offer header .avatar { width: 30px; height: 30px; }
+.tside header b { font-size: 16px; }
+.tside header small { margin-left: auto; color: var(--muted); font-size: 13px; }
+.tcash { display: flex; align-items: center; gap: 6px; margin-bottom: 10px; background: rgba(0,0,0,.2); border: 1px solid var(--line); border-radius: 12px; padding: 4px 4px 4px 12px; }
+.tcash span { font-weight: 800; color: var(--muted); }
+.tcash input { flex: 1; min-width: 0; background: none; border: 0; color: var(--text); font: inherit; font-size: 20px; font-weight: 700; outline: none; -moz-appearance: textfield; }
+.tcash input::-webkit-inner-spin-button { -webkit-appearance: none; }
+.tcash button { border: 1px solid var(--line); background: rgba(255,255,255,.07); border-radius: 9px; padding: 6px 10px; font-weight: 700; font-size: 13px; }
+.tchips { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 6px; }
+.tchip { position: relative; display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 8px; align-items: center; text-align: left; padding: 7px 9px; border-radius: 11px; background: var(--card); color: var(--ink); border: 2px solid transparent; box-shadow: 0 2px 6px rgba(0,0,0,.25); }
+.tchip i { grid-row: 1 / 3; width: 10px; align-self: stretch; border-radius: 4px; background: var(--g); font-style: normal; }
+.tchip.pill i, .tchip.cash i { width: 26px; display: grid; place-items: center; font-size: 15px; }
+.tchip.cash i { background: #21a35a; color: #fff; font-weight: 800; }
+.tchip span { font-weight: 700; font-size: 13px; line-height: 1.15; }
+.tchip small, .tchip em { font-size: 11px; color: #5d5878; font-style: normal; }
+.tchip em { color: #b4233c; font-weight: 700; }
+button.tchip { opacity: .72; }
+button.tchip.on { opacity: 1; border-color: #8b5cf6; box-shadow: 0 0 0 3px rgba(139,92,246,.35), 0 4px 10px rgba(0,0,0,.3); }
+button.tchip.on::after { content: '✓'; position: absolute; top: -7px; right: -7px; width: 20px; height: 20px; border-radius: 50%; background: var(--grad); color: #fff; font-size: 12px; font-weight: 800; display: grid; place-items: center; }
+.tchip.off { opacity: .35; cursor: not-allowed; }
+.tnone { margin: 2px 0; color: var(--muted); font-size: 13px; grid-column: 1 / -1; }
+.tfoot { flex: none; border-top: 1px solid var(--line); margin-top: 12px; padding-top: 10px; }
+.tsum { margin: 0; font-size: 14px; color: var(--muted); }
+.tsum b { color: var(--text); }
+.tsum small { color: #f9a8d4; }
+.tfoot .btns { display: flex; gap: 8px; justify-content: flex-end; margin-top: 10px; }
+.tfoot .btns .go { flex: 1; max-width: 260px; }
+.act:disabled { opacity: .45; cursor: not-allowed; }
+
+@media (min-width: 760px) {
+  .trade { align-items: center; padding: 24px; }
+  .tpanel { max-width: 880px; border-radius: 22px; max-height: 100%; padding: 20px; }
+  .tsides { flex-direction: row; align-items: stretch; gap: 0; }
+  .tside { flex: 1; min-width: 0; }
+  .tswap { align-self: center; margin: 0 -12px; transform: none; }
+}
+
+/* reading an offer */
+.popcard.wide { width: min(560px, 100%); }
+.offer { background: var(--panel-solid); border: 1px solid var(--line); border-top: 4px solid var(--c); border-radius: 18px; padding: 16px; box-shadow: 0 20px 50px rgba(0,0,0,.5); max-height: calc(100dvh - 40px); overflow-y: auto; }
+.offer header b { font-size: 18px; }
+.ocols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.ocols h3 { margin: 0 0 6px; font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+.ocols .tchips { grid-template-columns: 1fr; }
+.onote { margin: 10px 0 0; font-size: 13px; color: var(--muted); }
+.offer .btns { display: flex; gap: 8px; margin-top: 14px; }
+.offer .btns .act { flex: 1; }
+
+/* open offers, above the action panel */
+.offerbar { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; margin: -2px 0 10px; padding: 8px 12px; border-radius: 12px; border: 1px solid var(--c); background: color-mix(in srgb, var(--c) 16%, transparent); font-size: 14px; }
+.offerbar span { flex: 1; }
+.offerbar u { text-decoration: none; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: rgba(255,255,255,.12); }
+.offerbar.in u { background: var(--grad); color: #fff; }

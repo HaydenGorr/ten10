@@ -374,6 +374,41 @@ const topCard = (s, deck, id) => { s.decks[deck] = [id, ...s.decks[deck].filter(
   no(s, 'p2', { type: 'proposeTrade', to: 'p2', give: { cash: 5 } });
 }
 
+// ---- counter-offers, replacing offers, stale offers, Elvanse cards ----
+{
+  let s = game(3);
+  own(s, 'p0', 'Ben’s cookies');
+  own(s, 'p1', 'Lola’s');
+  pl(s, 'p1').jailCards.push('c-elvanse');
+  s = go(s, 'p0', { type: 'proposeTrade', to: 'p1', give: { cash: 50 }, get: { spaces: [3] } });
+  s = go(s, 'p0', { type: 'proposeTrade', to: 'p1', give: { cash: 80 }, get: { spaces: [3] } });
+  assert.strictEqual(s.trades.length, 1, 'a new offer to the same player replaces the old one');
+  assert.strictEqual(s.trades[0].give.cash, 80);
+  const id = s.trades[0].id;
+  // only the person it was sent to can counter
+  no(s, 'p0', { type: 'counterTrade', id, give: { spaces: [3] }, get: { cash: 150 } });
+  s = go(s, 'p1', { type: 'counterTrade', id, give: { spaces: [3], jailCards: ['c-elvanse'] }, get: { cash: 150 } });
+  assert.strictEqual(s.trades.length, 1);
+  const c = s.trades[0];
+  assert.ok(c.from === 'p1' && c.to === 'p0' && c.get.cash === 150);
+  s = go(s, 'p0', { type: 'acceptTrade', id: c.id });
+  assert.strictEqual(s.props[3].owner, 'p0');
+  assert.deepStrictEqual(pl(s, 'p0').jailCards, ['c-elvanse']);
+  assert.strictEqual(pl(s, 'p0').cash, 1350);
+  assert.strictEqual(pl(s, 'p1').cash, 1650);
+  // an offer that no longer adds up is dropped when another trade goes through
+  s = go(s, 'p2', { type: 'proposeTrade', to: 'p0', give: { cash: 10 }, get: { spaces: [1] } });
+  s = go(s, 'p1', { type: 'proposeTrade', to: 'p0', give: { cash: 20 }, get: { spaces: [1] } });
+  s = go(s, 'p0', { type: 'acceptTrade', id: s.trades[1].id });
+  assert.strictEqual(s.props[1].owner, 'p1');
+  assert.strictEqual(s.trades.length, 0);
+  // can't accept mid-auction, but can while raising money for a debt
+  s.auctions = [5]; // the next step opens an auction
+  s = go(s, 'p1', { type: 'proposeTrade', to: 'p0', give: { cash: 5 }, get: { jailCards: ['c-elvanse'] } });
+  assert.strictEqual(s.phase, 'auction');
+  no(s, 'p0', { type: 'acceptTrade', id: s.trades[0].id });
+}
+
 // ---- legal actions ----
 {
   const s = game();
