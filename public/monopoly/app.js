@@ -551,7 +551,7 @@ function lobbyHTML() {
   return `<div class="lobby"><h2>New game</h2><p>Pick your piece. ${esc(other.name)} ${V.online.includes(other.id) ? 'is here' : 'isn’t here yet, but can join any time'}.</p>
     <div class="tokens">${tokens}</div>
     <button class="act go wide" data-start>Start the game</button>
-    <p class="small">Standard UK rules: £1,500 each, £200 for passing GO. Anything not picked is handed out at random.</p></div>`;
+    <p class="small">UK rules with £2,000 each, £200 for passing GO. Anything not picked is handed out at random.</p></div>`;
 }
 
 /* ---------- popups: a tile's card, a drawn card, confirm ---------- */

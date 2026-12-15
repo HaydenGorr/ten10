@@ -6,7 +6,7 @@ const { board: B } = M;
 
 const at = (name) => B.SPACES.findIndex((s) => s.name === name);
 const ids = (n) => Array.from({ length: n }, (_, i) => ({ id: 'p' + i, name: 'P' + i }));
-const game = (n = 2, opts = {}) => M.createGame({ players: ids(n), seed: 1, shuffleOrder: false, ...opts });
+const game = (n = 2, opts = {}) => M.createGame({ players: ids(n), seed: 1, shuffleOrder: false, startingCash: 1500, ...opts }); // rule tests use the UK box's £1,500
 const pl = (s, id) => s.players.find((p) => p.id === id);
 function go(s, pid, action) {
   const r = M.act(s, pid, action);
@@ -25,7 +25,7 @@ const topCard = (s, deck, id) => { s.decks[deck] = [id, ...s.decks[deck].filter(
   assert.throws(() => M.createGame({ players: [{ id: 'a', kind: 'alien' }, { id: 'b' }] }));
   const s = M.createGame({ players: [...ids(7), { id: 'bot1', kind: 'bot' }], seed: 5 });
   assert.strictEqual(s.players.length, 8);
-  assert.ok(s.players.every((p) => p.cash === 1500 && p.pos === 0));
+  assert.ok(s.players.every((p) => p.cash === 2000 && p.pos === 0), 'house rule: £2,000 each');
   assert.strictEqual(s.players.find((p) => p.id === 'bot1').kind, 'bot');
   assert.strictEqual(Object.keys(s.props).length, 28);
   assert.strictEqual(B.SPACES.length, 40);
