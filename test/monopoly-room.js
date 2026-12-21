@@ -42,10 +42,16 @@ const tick = () => new Promise((r) => setTimeout(r, 5));
   h.say({ type: 'pick', token: 'pills' }); await tick();
   r.say({ type: 'pick', token: 'pills' }); await tick();
   assert.strictEqual(r.got.pop().error, 'that one’s taken');
+  assert.strictEqual(h.last().rules.limitedBuildings, false, 'unlimited houses unless switched');
+  r.say({ type: 'rules', limitedBuildings: true }); await tick();
+  assert.strictEqual(h.last().rules.limitedBuildings, true, 'both players see the switch');
   h.say({ type: 'start' }); await tick();
   const g = h.last().game;
   assert.strictEqual(g.players.find((p) => p.id === 'player-hayden').token, 'pills');
   assert.ok(g.players.find((p) => p.id === 'player-rachel').token, 'unpicked tokens are handed out');
+  assert.strictEqual(g.options.limitedBuildings, true);
+  r.say({ type: 'rules', limitedBuildings: false }); await tick();
+  assert.strictEqual(h.last().rules.limitedBuildings, true, 'locked once the game is going');
   assert.strictEqual(g.decks.chest, 16, 'deck order stays on the server');
 
   const first = g.players[g.current].id;

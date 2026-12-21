@@ -565,6 +565,7 @@ $('hud').addEventListener('click', (e) => {
   if (e.target.closest('[data-trade]')) return openTrade();
   const t = e.target.closest('[data-token]');
   if (t) return send({ type: 'pick', token: t.dataset.token });
+  if (e.target.closest('[data-limit]')) return send({ type: 'rules', limitedBuildings: !V.rules.limitedBuildings });
   if (e.target.closest('[data-start]')) return send({ type: 'start' });
 });
 
@@ -581,6 +582,8 @@ function lobbyHTML() {
   }).join('');
   return `<div class="lobby"><h2>New game</h2><p>Pick your piece. ${esc(other.name)} ${V.online.includes(other.id) ? 'is here' : 'isn’t here yet, but can join any time'}.</p>
     <div class="tokens">${tokens}</div>
+    <button type="button" class="rule" role="switch" aria-checked="${!V.rules.limitedBuildings}" data-limit>
+      <span><b>Unlimited houses and hotels</b><small>${V.rules.limitedBuildings ? 'Off: the bank has 32 houses and 12 hotels' : 'On: the bank never runs out'}</small></span><i class="switch"></i></button>
     <button class="act go wide" data-start>Start the game</button>
     <p class="small">UK rules with £2,000 each, £200 for passing GO. Anything not picked is handed out at random.</p></div>`;
 }

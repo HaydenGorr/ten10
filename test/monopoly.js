@@ -90,7 +90,7 @@ const topCard = (s, deck, id) => { s.decks[deck] = [id, ...s.decks[deck].filter(
 
 // ---- building evenly, hotels, selling, shortage ----
 {
-  let s = game();
+  let s = game(2, { limitedBuildings: true });
   own(s, 'p0', 'Ben’s cookies', 'Lola’s');
   const ben = at('Ben’s cookies'), lola = at('Lola’s');
   s = go(s, 'p0', { type: 'build', space: ben });
@@ -120,7 +120,7 @@ const topCard = (s, deck, id) => { s.decks[deck] = [id, ...s.decks[deck].filter(
   assert.strictEqual(s.bank.hotels, 12);
   assert.strictEqual(s.bank.houses, 6);
   // need the whole group, and none mortgaged
-  s = game();
+  s = game(2, { limitedBuildings: true });
   own(s, 'p0', 'Ben’s cookies');
   no(s, 'p0', { type: 'build', space: ben });
   own(s, 'p0', 'Lola’s');
@@ -129,6 +129,19 @@ const topCard = (s, deck, id) => { s.decks[deck] = [id, ...s.decks[deck].filter(
   s.props[lola].mortgaged = false;
   s.bank.houses = 0;
   no(s, 'p0', { type: 'build', space: ben });
+  // no limit by default, or in a game saved before the option existed
+  for (const old of [false, true]) {
+    s = game();
+    own(s, 'p0', 'Ben’s cookies', 'Lola’s');
+    if (old) delete s.options.limitedBuildings;
+    s.bank = { houses: 0, hotels: 0 };
+    for (let i = 0; i < 5; i++) { s = go(s, 'p0', { type: 'build', space: ben }); s = go(s, 'p0', { type: 'build', space: lola }); }
+    for (const [space, left] of [[ben, 4], [lola, 4], [ben, 3]]) {
+      s = go(s, 'p0', { type: 'sellBuilding', space });
+      assert.strictEqual(s.props[space].buildings, left);
+    }
+    assert.deepStrictEqual(s.bank, { houses: 0, hotels: 0 });
+  }
 }
 
 // ---- stations and utilities ----
@@ -436,7 +449,7 @@ const topCard = (s, deck, id) => { s.decks[deck] = [id, ...s.decks[deck].filter(
 // ---- random full games with 2 to 8 seats, driven only by legalActions ----
 for (const n of [2, 4, 8]) {
   for (let seed = 1; seed <= 1; seed++) {
-    let s = M.createGame({ players: ids(n).map((p, i) => ({ ...p, kind: i ? 'bot' : 'human' })), seed: seed * 97 + n });
+    let s = M.createGame({ players: ids(n).map((p, i) => ({ ...p, kind: i ? 'bot' : 'human' })), seed: seed * 97 + n, limitedBuildings: seed % 2 === 0 });
     let r = seed * 7919 + n;
     const rand = () => ((r = (r * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
     for (let step = 0; step < 500 && s.phase !== 'over'; step++) {
@@ -452,8 +465,10 @@ for (const n of [2, 4, 8]) {
       // invariants
       let houses = 0, hotels = 0;
       for (const pr of Object.values(s.props)) { if (pr.buildings === 5) hotels++; else houses += pr.buildings; }
-      assert.strictEqual(houses + s.bank.houses, 32);
-      assert.strictEqual(hotels + s.bank.hotels, 12);
+      if (s.options.limitedBuildings) {
+        assert.strictEqual(houses + s.bank.houses, 32);
+        assert.strictEqual(hotels + s.bank.hotels, 12);
+      }
       assert.ok(s.players.every((p) => p.cash >= 0));
       const cards = s.decks.chest.length + s.decks.chance.length + s.players.reduce((t, p) => t + p.jailCards.length, 0);
       assert.strictEqual(cards, 32);
