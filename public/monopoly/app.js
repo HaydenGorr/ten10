@@ -473,7 +473,7 @@ function renderHud() {
   switch (g.phase) {
     case 'over':
       msg = `<b>${g.winner === V.me ? 'You win! 🎉' : esc(nameOf(g.winner)) + ' wins!'}</b>`;
-      btns = `<button class="act go" data-new>New game</button>`;
+      btns = `<button class="act go" data-new>New game</button><button class="act" data-win>See who won</button>`;
       break;
     case 'preRoll':
       if (mine) {
@@ -526,6 +526,7 @@ function renderHud() {
 }
 $('hud').addEventListener('click', (e) => {
   if (e.target.closest('[data-new]')) return confirmNew();
+  if (e.target.closest('[data-win]')) return showWin(true);
   if (e.target.closest('[data-cards]')) return innerWidth >= 900 ? null : $('stubs').click();
   const s = e.target.closest('[data-show]');
   if (s) return showSpace(Number(s.dataset.show));
@@ -839,6 +840,101 @@ function onTradeState(events) {
 
 /* ---------- state ---------- */
 
+/* ---------- win screen + confetti ---------- */
+
+// When the last rival goes bankrupt everyone sees who won, with confetti fired out of
+// both bottom corners. "See the board" hides it; the action panel can bring it back.
+const winEl = $('win');
+const confettiCv = $('confetti');
+let winShown = false;   // showing now
+let winSeen = false;    // already shown for this finished game
+function winHTML(g) {
+  const w = playerById(g.winner);
+  const mine = g.winner === V.me;
+  const owned = Object.values(g.props).filter((pr) => pr.owner === w.id);
+  const houses = owned.reduce((n, pr) => n + (pr.buildings === 5 ? 0 : pr.buildings), 0);
+  const hotels = owned.filter((pr) => pr.buildings === 5).length;
+  const out = g.eliminated.map((id) => esc(youOr(id).replace(/^You$/, 'you'))).join(' and ');
+  const stat = (n, label) => `<div><b>${n}</b><span>${label}</span></div>`;
+  return `<div class="wincard" style="--c:${colourFor(w.id)}">
+    <div class="winpics"><span class="avatar big" style="${photos[w.id] ? `background-image:url('${photos[w.id]}')` : ''}"><i>👑</i></span><img class="windog" src="/gate-dog.gif" alt="" data-again></div>
+    <small>Game over</small>
+    <h2>${mine ? 'You win!' : esc(w.name) + ' wins!'}</h2>
+    <p>${mine ? `You bankrupted ${out}.` : `${esc(w.name)} bankrupted ${out}.`} ${mine ? 'Dance it out 🐶' : 'Next time! 🐶'}</p>
+    <div class="winstats">${stat(money(w.cash), 'cash')}${stat(owned.length, owned.length === 1 ? 'property' : 'properties')}${stat(houses + hotels, hotels ? `house${houses === 1 ? '' : 's'} & hotels` : houses === 1 ? 'house' : 'houses')}</div>
+    <div class="btns"><button class="act go" data-new>New game</button><button class="act" data-board>See the board</button></div>
+  </div>`;
+}
+function showWin(party = true) {
+  const g = game();
+  if (!g || g.phase !== 'over' || !g.winner) return;
+  winEl.innerHTML = winHTML(g);
+  winEl.style.setProperty('--c', colourFor(g.winner));
+  winEl.hidden = false;
+  winShown = winSeen = true;
+  if (party) setTimeout(fireConfetti, 250);
+}
+function hideWin() { winEl.hidden = true; winShown = false; }
+winEl.addEventListener('click', (e) => {
+  if (e.target.closest('[data-new]')) { hideWin(); return send({ type: 'newGame' }); }
+  if (e.target.closest('[data-again]')) return fireConfetti();
+  if (e.target.closest('[data-board]') || e.target === winEl) hideWin();
+});
+
+const CONFETTI = ['#8b5cf6', '#ec4899', '#facc15', '#22d3ee', '#4ade80', '#fb923c', '#f87171', '#ffffff'];
+const bits = [];
+let confettiRaf = 0, confettiLast = 0;
+function burst(x, y, angle, spread, count, speed) {
+  for (let k = 0; k < count; k++) {
+    const a = angle + (Math.random() - 0.5) * spread;
+    const v = speed * (0.55 + Math.random() * 0.6);
+    bits.push({
+      x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v,
+      w: 7 + Math.random() * 7, h: 4 + Math.random() * 5, round: Math.random() < 0.2,
+      spin: Math.random() * 6.3, vspin: (Math.random() - 0.5) * 14, flip: Math.random() * 6.3, vflip: 4 + Math.random() * 8,
+      colour: CONFETTI[(Math.random() * CONFETTI.length) | 0], life: 0,
+    });
+  }
+}
+function fireConfetti() {
+  const W = innerWidth, H = innerHeight, sp = Math.max(W, H) * 1.5;
+  const n = matchMedia('(prefers-reduced-motion: reduce)').matches ? 40 : W < 600 ? 110 : 170;
+  const waves = [0, 450, 900];
+  waves.forEach((t, k) => setTimeout(() => {
+    burst(0, H, -Math.PI / 3.1, 0.7, n * (k ? 0.5 : 1), sp);
+    burst(W, H, -Math.PI + Math.PI / 3.1, 0.7, n * (k ? 0.5 : 1), sp);
+    if (k === 1) burst(W / 2, -20, Math.PI / 2, 2.2, n * 0.6, sp * 0.25);
+    if (!confettiRaf) { confettiLast = performance.now(); confettiRaf = requestAnimationFrame(drawConfetti); }
+  }, t));
+}
+function drawConfetti(now) {
+  const dt = Math.min(0.033, (now - confettiLast) / 1000);
+  confettiLast = now;
+  const dpr = Math.min(devicePixelRatio, 2), W = innerWidth, H = innerHeight;
+  if (confettiCv.width !== W * dpr || confettiCv.height !== H * dpr) { confettiCv.width = W * dpr; confettiCv.height = H * dpr; }
+  const ctx = confettiCv.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  for (let k = bits.length - 1; k >= 0; k--) {
+    const b = bits[k];
+    b.life += dt;
+    const drag = Math.exp(-dt * (b.vy > 0 ? 2.6 : 1.4)); // air slows them, more once they tumble down
+    b.vx *= drag; b.vy = b.vy * drag + 900 * dt;
+    b.vy = Math.min(b.vy, 260 + 40 * Math.sin(b.flip));
+    b.x += (b.vx + Math.sin(b.life * 3 + b.spin) * 30) * dt; b.y += b.vy * dt;
+    b.spin += b.vspin * dt; b.flip += b.vflip * dt;
+    if (b.y > H + 30 || b.life > 9) { bits.splice(k, 1); continue; }
+    ctx.save();
+    ctx.translate(b.x, b.y); ctx.rotate(b.spin); ctx.scale(1, Math.cos(b.flip));
+    ctx.globalAlpha = Math.min(1, (9 - b.life) * 2);
+    ctx.fillStyle = b.colour;
+    if (b.round) { ctx.beginPath(); ctx.arc(0, 0, b.h * 0.8, 0, 6.3); ctx.fill(); } else ctx.fillRect(-b.w / 2, -b.h / 2, b.w, b.h);
+    ctx.restore();
+  }
+  confettiRaf = bits.length ? requestAnimationFrame(drawConfetti) : 0;
+  if (!bits.length) ctx.clearRect(0, 0, W, H);
+}
+
 function onState(m) {
   prev = V && V.game;
   V = m;
@@ -866,6 +962,10 @@ function onState(m) {
   renderHud();
   renderLog();
   onTradeState(m.events);
+  const g = m.game;
+  if (!g || g.phase !== 'over') { winSeen = false; if (winShown) hideWin(); }
+  else if (m.events.some((e) => e.type === 'gameOver')) setTimeout(() => showWin(true), 700); // once the last move settles
+  else if (!winSeen) showWin(true); // opening the page on a finished game
   if (performance.now() < rollingUntil) setTimeout(renderHud, 520);
 }
 
