@@ -450,4 +450,48 @@ for (const n of [2, 4, 8]) {
   }
 }
 
+// ---- Free parking pot (house rule, off unless options.freeParking) ----
+{
+  // off: tax goes to the bank, Free parking pays nothing
+  let s = dice(game(), [1, 3]);
+  s = go(s, 'p0', { type: 'roll' });
+  assert.strictEqual(pl(s, 'p0').cash, 1300);
+  assert.strictEqual(s.pot, 0);
+  // on: tax, card fines and the bed fine go in; buying and unmortgaging don't
+  s = dice(game(2, { freeParking: true }), [1, 3]);
+  assert.strictEqual(s.options.freeParking, true);
+  s = go(s, 'p0', { type: 'roll' });
+  assert.strictEqual(s.pot, 200, 'BBC Licence fee goes in the pot');
+  s = go(s, 'p0', { type: 'endTurn' });
+  topCard(s, 'chest', 'c-labour');
+  dice(s, [1, 1]);
+  s = go(s, 'p1', { type: 'roll' }); // lands on Community Chest (2)
+  assert.strictEqual(s.pot, 300, 'card fine goes in the pot');
+  // p0 buys a property: that money still goes to the bank
+  const before = s.pot;
+  s.current = 0; s.turn = { doubles: 0, canRoll: true, lastRoll: null }; s.phase = 'preRoll';
+  pl(s, 'p0').pos = 3; dice(s, [1, 1]); // 3 -> 5 (first station)
+  s = go(s, 'p0', { type: 'roll' });
+  s = go(s, 'p0', { type: 'buy' });
+  s.turn.canRoll = false; s.phase = 'postRoll';
+  assert.strictEqual(s.pot, before, 'buying pays the bank, not the pot');
+  // landing on Free parking scoops the lot
+  s = go(s, 'p0', { type: 'endTurn' });
+  s.current = 0; s.turn = { doubles: 0, canRoll: true, lastRoll: null }; s.phase = 'preRoll';
+  pl(s, 'p0').pos = 15;
+  const cash = pl(s, 'p0').cash;
+  dice(s, [2, 3]);
+  const r = M.act(s, 'p0', { type: 'roll' });
+  assert.ok(r.ok);
+  assert.strictEqual(r.state.pot, 0);
+  assert.strictEqual(pl(r.state, 'p0').cash, cash + before);
+  assert.ok(r.events.some((e) => e.type === 'potWon' && e.amount === before));
+  // the bed fine goes in too
+  s = r.state;
+  s = go(s, 'p0', { type: 'endTurn' });
+  pl(s, 'p1').inJail = true; pl(s, 'p1').pos = B.JAIL;
+  s = go(s, 'p1', { type: 'payJailFine' });
+  assert.strictEqual(s.pot, B.JAIL_FINE);
+}
+
 console.log('monopoly ok');

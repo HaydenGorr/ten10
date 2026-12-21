@@ -3,6 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { SPACES, GROUPS } from '/monopoly/board.js';
 import { createPiece, createPieceEnvironment } from '/monopoly/pieces.js';
 import { S, C, W, BOARD, tileCentre, tileAt, tilePoint, boardTexture } from '/monopoly/texture.js';
+import { createCashPile } from '/monopoly/cashpile.js';
 
 // The page is a view of the server's game: every change comes back as a fresh state
 // (see lib/monopoly/room.js), and every button sends one engine action.
@@ -230,6 +231,20 @@ function syncBuildings() {
   void unit;
 }
 
+/* ---------- the Free parking pot in the middle ---------- */
+
+// sits in the empty corner of the centre nearest the camera, away from the logo and cards
+const cashPile = createCashPile();
+cashPile.position.copy(toWorld([C + 320, S - C - 320]));
+cashPile.rotation.y = Math.PI / 4;
+cashPile.visible = false;
+scene.add(cashPile);
+function syncPot() {
+  const g = game();
+  cashPile.visible = !!(g && g.options && g.options.freeParking);
+  if (cashPile.visible) cashPile.userData.set(g.pot || 0);
+}
+
 /* ---------- owner strips and mortgages on the board ---------- */
 
 let ownKey = '';
@@ -267,6 +282,7 @@ renderer.setAnimationLoop((t) => {
   last = t;
   controls.update();
   layoutPieces(dt);
+  if (cashPile.visible) cashPile.userData.update(camera, t / 1000, dt);
   for (const pc of pieces.values()) pc.mesh.userData.update(camera, t / 1000);
   renderer.render(scene, camera);
 });
@@ -597,7 +613,8 @@ function describe(e) {
     case 'rolled': return `${who} rolled ${e.dice[0]} + ${e.dice[1]}`;
     case 'passedGo': return `${who} passed GO, +${money(e.amount)}`;
     case 'bought': return `${who} bought ${sp(e.space)} for ${money(e.amount)}`;
-    case 'paid': return `${youOr(e.from)} paid ${e.to ? esc(youOr(e.to).replace(/^You$/, 'you')) + ' ' : ''}${money(e.amount)}${e.reason === 'rent' ? ' rent' : e.reason && e.reason !== 'card' ? ' (' + esc(e.reason) + ')' : ''}`;
+    case 'paid': return `${youOr(e.from)} paid ${e.to ? esc(youOr(e.to).replace(/^You$/, 'you')) + ' ' : ''}${money(e.amount)}${e.reason === 'rent' ? ' rent' : e.reason && e.reason !== 'card' ? ' (' + esc(e.reason) + ')' : ''}${e.fine && game() && game().options.freeParking ? ' into the pot' : ''}`;
+    case 'potWon': return `${who} landed on Free parking and scooped ${money(e.amount)} 💰`;
     case 'jailed': return `${who} went to bed 😴`;
     case 'threeDoubles': return `${who} rolled three doubles`;
     case 'leftJail': return `${who} got out of bed${e.how === 'card' ? ' with an Elvanse' : e.how === 'paid' || e.how === 'fine' ? ' for £50' : ' with a double'}`;
@@ -855,11 +872,12 @@ function onState(m) {
     const line = describe(e);
     if (line) { log.push(line); lastLine = line; }
     if (e.type === 'card') setTimeout(() => showDrawn(e), 900);
-    if (['gameOver', 'bankrupt', 'started', 'abandoned', 'tradeDone', 'tradeDeclined'].includes(e.type) && line) toast(line);
+    if (['gameOver', 'bankrupt', 'started', 'abandoned', 'tradeDone', 'tradeDeclined', 'potWon'].includes(e.type) && line) toast(line);
   }
   if (m.events.some((e) => e.type === 'started' || e.type === 'abandoned')) { pop.hidden = true; }
   $('menu').hidden = !m.game;
   syncBuildings();
+  syncPot();
   syncOwners();
   renderPlayers();
   renderDeeds();
