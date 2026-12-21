@@ -203,6 +203,8 @@ body:has(.sheet:not([hidden])) .tray { visibility: hidden; }
 .log:empty::before { content: 'Moves show up here.'; }
 .stackacts .mini { font-size: 14px; padding: 9px 12px; background: rgba(19,17,43,.85); }
 .stackacts .mini.go { background: var(--grad); }
+.actnote { flex-basis: 100%; font-size: 12px; line-height: 1.35; color: var(--muted); }
+.stackacts .actnote { font-size: 13px; text-align: center; }
 .tray[hidden] { display: none; }
 
 /* ---------- trading ---------- */
