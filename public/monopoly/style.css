@@ -168,6 +168,12 @@ body:has(.sheet:not([hidden])) .tray { visibility: hidden; }
 .token.picked { border-color: var(--c); background: color-mix(in srgb, var(--c) 25%, transparent); }
 .token.taken { opacity: .5; border-color: var(--c); }
 .token small { color: var(--muted); font-size: 11px; }
+.rule { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; margin-bottom: 12px; padding: 10px 12px; border-radius: 14px; background: rgba(255,255,255,.06); border: 1px solid var(--line); text-align: left; font-size: 14px; }
+.rule small { display: block; color: var(--muted); font-size: 12px; }
+.switch { flex: none; position: relative; width: 42px; height: 24px; border-radius: 12px; background: rgba(255,255,255,.18); }
+.switch::after { content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.rule[aria-checked="true"] .switch { background: var(--grad); }
+.rule[aria-checked="true"] .switch::after { transform: translateX(18px); }
 
 /* toasts */
 .toasts { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 6px; align-items: center; z-index: 4; pointer-events: none; }
@@ -203,6 +209,8 @@ body:has(.sheet:not([hidden])) .tray { visibility: hidden; }
 .log:empty::before { content: 'Moves show up here.'; }
 .stackacts .mini { font-size: 14px; padding: 9px 12px; background: rgba(19,17,43,.85); }
 .stackacts .mini.go { background: var(--grad); }
+.actnote { flex-basis: 100%; font-size: 12px; line-height: 1.35; color: var(--muted); }
+.stackacts .actnote { font-size: 13px; text-align: center; }
 .tray[hidden] { display: none; }
 
 /* ---------- trading ---------- */

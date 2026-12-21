@@ -326,6 +326,20 @@ function deedActions(i) {
   const pr = game().props[i];
   if (legal('build', { space: i })) btn({ type: 'build', space: i }, (pr.buildings === 4 ? 'Hotel ' : 'House ') + money(GROUPS[sp.group].house), 'go');
   if (legal('sellBuilding', { space: i })) btn({ type: 'sellBuilding', space: i }, 'Sell ' + (pr.buildings === 5 ? 'hotel' : 'house') + ' +' + money(GROUPS[sp.group].house / 2));
+  else if (pr.buildings && game().phase !== 'over') {
+    // buildings sell evenly, so say which site has to go first
+    const set = SPACES.map((s, k) => k).filter((k) => SPACES[k].kind === 'property' && SPACES[k].group === sp.group);
+    const top = Math.max(...set.map((k) => game().props[k].buildings));
+    const first = set.filter((k) => game().props[k].buildings === top).map((k) => esc(SPACES[k].name));
+    if (pr.buildings < top) out.push(`<span class="actnote">${pr.buildings} house${pr.buildings > 1 ? 's' : ''} here. To sell, first sell the ${top === 5 ? 'hotel' : 'extra house'} on ${first.join(' and ')}.</span>`);
+    // the bank can't swap a hotel for 4 houses: the whole colour group can still be sold
+    else if (legal('sellAllBuildings', { group: sp.group })) {
+      const count = set.reduce((n, k) => n + game().props[k].buildings, 0);
+      btn({ type: 'sellAllBuildings', group: sp.group }, 'Sell all on this colour +' + money(count * GROUPS[sp.group].house / 2));
+      const left = game().bank.houses;
+      out.push(`<span class="actnote">The bank needs 4 houses to swap for a hotel and has ${left || 'none'}. Selling any ${left === 3 ? 'house' : 4 - left + ' houses'} on another colour frees them up.</span>`);
+    }
+  }
   if (legal('mortgage', { space: i })) btn({ type: 'mortgage', space: i }, 'Mortgage +' + money(sp.price / 2));
   if (legal('unmortgage', { space: i })) btn({ type: 'unmortgage', space: i }, 'Unmortgage ' + money(sp.price / 2 + Math.ceil(sp.price / 20)));
   return out.join('');
@@ -551,6 +565,7 @@ $('hud').addEventListener('click', (e) => {
   if (e.target.closest('[data-trade]')) return openTrade();
   const t = e.target.closest('[data-token]');
   if (t) return send({ type: 'pick', token: t.dataset.token });
+  if (e.target.closest('[data-limit]')) return send({ type: 'rules', limitedBuildings: !V.rules.limitedBuildings });
   if (e.target.closest('[data-start]')) return send({ type: 'start' });
 });
 
@@ -567,6 +582,8 @@ function lobbyHTML() {
   }).join('');
   return `<div class="lobby"><h2>New game</h2><p>Pick your piece. ${esc(other.name)} ${V.online.includes(other.id) ? 'is here' : 'isn’t here yet, but can join any time'}.</p>
     <div class="tokens">${tokens}</div>
+    <button type="button" class="rule" role="switch" aria-checked="${!V.rules.limitedBuildings}" data-limit>
+      <span><b>Unlimited houses and hotels</b><small>${V.rules.limitedBuildings ? 'Off: the bank has 32 houses and 12 hotels' : 'On: the bank never runs out'}</small></span><i class="switch"></i></button>
     <button class="act go wide" data-start>Start the game</button>
     <p class="small">UK rules with £2,000 each, £200 for passing GO. Anything not picked is handed out at random.</p></div>`;
 }
