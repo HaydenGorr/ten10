@@ -336,6 +336,8 @@ function deedActions(i) {
     else if (legal('sellAllBuildings', { group: sp.group })) {
       const count = set.reduce((n, k) => n + game().props[k].buildings, 0);
       btn({ type: 'sellAllBuildings', group: sp.group }, 'Sell all on this colour +' + money(count * GROUPS[sp.group].house / 2));
+      const left = game().bank.houses;
+      out.push(`<span class="actnote">The bank needs 4 houses to swap for a hotel and has ${left || 'none'}. Selling any ${left === 3 ? 'house' : 4 - left + ' houses'} on another colour frees them up.</span>`);
     }
   }
   if (legal('mortgage', { space: i })) btn({ type: 'mortgage', space: i }, 'Mortgage +' + money(sp.price / 2));
