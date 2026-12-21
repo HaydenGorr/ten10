@@ -357,19 +357,31 @@ const topCard = (s, deck, id) => { s.decks[deck] = [id, ...s.decks[deck].filter(
   own(s, 'p0', 'Ben’s cookies');
   own(s, 'p1', 'Lola’s');
   s.props[3].mortgaged = true;
-  // house rule: a mortgaged site has to be unmortgaged before it can be traded
+  // house rule: a mortgaged site can be traded, but the offer must say who lifts the mortgage
   no(s, 'p0', { type: 'proposeTrade', to: 'p1', give: { cash: 100 }, get: { spaces: [3] } });
-  s = go(s, 'p1', { type: 'unmortgage', space: 3 });
-  s = go(s, 'p0', { type: 'proposeTrade', to: 'p1', give: { cash: 100 }, get: { spaces: [3] } });
+  no(s, 'p0', { type: 'proposeTrade', to: 'p1', give: { cash: 100 }, get: { spaces: [3] }, lift: { 3: 'p2' } });
+  s = go(s, 'p0', { type: 'proposeTrade', to: 'p1', give: { cash: 100 }, get: { spaces: [3] }, lift: { 3: 'p1' } });
   no(s, 'p2', { type: 'acceptTrade', id: 1 });
-  // an offer that goes stale (mortgaged after it was sent) can't be accepted
-  s = go(s, 'p1', { type: 'mortgage', space: 3 });
-  no(s, 'p1', { type: 'acceptTrade', id: 1 });
+  // an offer that goes stale (unmortgaged after it was sent) can't be accepted
   s = go(s, 'p1', { type: 'unmortgage', space: 3 });
+  no(s, 'p1', { type: 'acceptTrade', id: 1 });
+  s = go(s, 'p1', { type: 'mortgage', space: 3 });
+  const p1cash = pl(s, 'p1').cash;
   s = go(s, 'p1', { type: 'acceptTrade', id: 1 });
   assert.strictEqual(s.props[3].owner, 'p0');
   assert.strictEqual(pl(s, 'p0').cash, 1500 - 100);
+  assert.strictEqual(pl(s, 'p1').cash, p1cash + 100 - 33, 'seller paid mortgage (30) + 10% (3)');
   assert.ok(!s.props[3].mortgaged);
+  // the receiver can pay instead, and the trade's cash counts towards it
+  s.props[3].mortgaged = true;
+  pl(s, 'p2').cash = 10;
+  no(s, 'p2', { type: 'proposeTrade', to: 'p0', get: { spaces: [3] }, lift: { 3: 'p2' } });
+  s = go(s, 'p2', { type: 'proposeTrade', to: 'p0', get: { spaces: [3], cash: 30 }, lift: { 3: 'p2' } });
+  s = go(s, 'p0', { type: 'acceptTrade', id: 2 });
+  assert.strictEqual(s.props[3].owner, 'p2');
+  assert.ok(!s.props[3].mortgaged);
+  assert.strictEqual(pl(s, 'p2').cash, 10 + 30 - 33);
+  s.props[3].owner = 'p0';
   assert.strictEqual(s.phase, 'preRoll');
   // no trading sites in a group with buildings
   s.props[1].buildings = 1;

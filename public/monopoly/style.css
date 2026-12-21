@@ -245,6 +245,16 @@ button.tchip.on::after { content: '✓'; position: absolute; top: -7px; right: -
 .tchip.off { opacity: .35; cursor: not-allowed; }
 .tnone { margin: 2px 0; color: var(--muted); font-size: 13px; grid-column: 1 / -1; }
 .tfoot { flex: none; border-top: 1px solid var(--line); margin-top: 12px; padding-top: 10px; }
+.tlift { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+.tlift:empty { display: none; }
+.tliftrow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 10px; border-radius: 12px; background: rgba(249,168,212,.08); border: 1px solid rgba(249,168,212,.3); font-size: 13px; }
+.tliftrow span { flex: 1; min-width: 180px; color: var(--muted); }
+.tliftrow b { color: var(--text); }
+.seg { display: flex; border-radius: 999px; overflow: hidden; border: 1px solid var(--line); }
+.seg button { padding: 6px 12px; font-size: 13px; font-weight: 700; background: transparent; color: var(--muted); border: 0; }
+.seg button.on { background: var(--c); color: #fff; }
+.oliftnote { margin: 10px 0 0; font-size: 13px; color: var(--muted); }
+.oliftnote b { color: var(--text); }
 .tsum { margin: 0; font-size: 14px; color: var(--muted); }
 .tsum b { color: var(--text); }
 .tsum small { color: #f9a8d4; }
