@@ -638,9 +638,10 @@ function toast(text) {
 
 // The trade screen: pick what each side puts in (cash, sites, Elvanse cards), send it,
 // and the other player accepts, declines or sends a counter-offer back. The engine
-// checks every rule again (no sites from a group with buildings, mortgages carry over).
+// checks every rule again (no sites from a group with buildings; a mortgaged site is
+// lifted as part of the deal, and the offer says which of the two pays for that).
 const tradeEl = $('trade');
-let T = null;           // the offer being written: { to, give, get, counter }
+let T = null;           // the offer being written: { to, give, get, lift, counter }
 let viewing = null;     // id of the offer open in the reader
 const seenOffers = new Set();
 const blank = () => ({ cash: 0, spaces: [], jailCards: [] });
@@ -648,15 +649,15 @@ const others = () => (game() ? game().players.filter((p) => p.id !== V.me && !p.
 const canTrade = () => game() && game().phase !== 'over' && meP() && !meP().bankrupt;
 const ownedBy = (pid) => Object.entries(game().props).filter(([, pr]) => pr.owner === pid).map(([i]) => Number(i)).sort((a, b) => a - b);
 // sites in a colour group with any houses can't change hands until they're sold
-// and mortgaged sites have to be unmortgaged first (house rule)
 const hasHouses = (i) => SPACES[i].kind === 'property' && SPACES.some((s, k) => s.kind === 'property' && s.group === SPACES[i].group && game().props[k].buildings);
-const blocked = (i) => game().props[i].mortgaged || hasHouses(i);
+const blocked = hasHouses;
+const liftCost = (i) => SPACES[i].price / 2 + Math.ceil(SPACES[i].price / 20); // mortgage + 10%
 
 function chipHTML(i, { on = false, pick = null, off = false } = {}) {
   const sp = SPACES[i];
   const pr = game().props[i];
-  const tag = pr.mortgaged ? '<em>Mortgaged</em>' : off ? '<em>Has houses</em>' : `<small>${money(sp.price)}</small>`;
-  const why = pr.mortgaged ? 'Unmortgage it before trading' : 'Sell the houses on this colour group first';
+  const tag = off ? '<em>Has houses</em>' : pr.mortgaged ? '<em>Mortgaged</em>' : `<small>${money(sp.price)}</small>`;
+  const why = 'Sell the houses on this colour group first';
   const attrs = pick && !off ? `data-pick="${pick}" data-space="${i}"` : '';
   return `<${pick ? 'button type="button"' : 'div'} class="tchip${on ? ' on' : ''}${off ? ' off' : ''}${pr.mortgaged ? ' mort' : ''}" ${attrs} style="--g:${colourOf(sp)}" ${off ? `disabled title="${why}"` : ''}>
     <i></i><span>${esc(sp.name)}</span>${tag}</${pick ? 'button' : 'div'}>`;
@@ -690,11 +691,11 @@ function openTrade(to, counterOf = null) {
   if (!canTrade()) return;
   const list = others();
   if (!list.length) return;
-  T = { to: to || list[0].id, give: blank(), get: blank(), counter: null };
+  T = { to: to || list[0].id, give: blank(), get: blank(), lift: {}, counter: null };
   if (counterOf) {
     // start the counter from the offer as it stands, seen from your side
     const t = game().trades.find((x) => x.id === counterOf);
-    if (t) T = { to: t.from, give: structuredClone(t.get), get: structuredClone(t.give), counter: t.id };
+    if (t) T = { to: t.from, give: structuredClone(t.get), get: structuredClone(t.give), lift: { ...(t.lift || {}) }, counter: t.id };
   }
   pop.hidden = true;
   renderTrade();
@@ -719,7 +720,7 @@ function renderTrade() {
     <div class="thead"><h2>${T.counter ? `Counter ${esc(them.name)}’s offer` : `Trade with ${esc(them.name)}`}</h2><button type="button" class="tclose" data-tclose aria-label="Close">✕</button></div>
     ${tabs}
     <div class="tsides">${sideHTML('give', V.me)}<div class="tswap" aria-hidden="true">⇄</div>${sideHTML('get', T.to)}</div>
-    <div class="tfoot"><p class="tsum"></p><div class="btns"><button type="button" class="act" data-tclose>Cancel</button><button type="button" class="act go" data-send>${T.counter ? 'Send counter-offer' : 'Send offer'}</button></div></div>
+    <div class="tfoot"><div class="tlift"></div><p class="tsum"></p><div class="btns"><button type="button" class="act" data-tclose>Cancel</button><button type="button" class="act go" data-send>${T.counter ? 'Send counter-offer' : 'Send offer'}</button></div></div>
   </div>`;
   updateTradeSummary();
 }
@@ -730,9 +731,20 @@ function updateTradeSummary() {
   const empty = !T.give.cash && !T.get.cash && !T.give.spaces.length && !T.get.spaces.length && !T.give.jailCards.length && !T.get.jailCards.length;
   sum.innerHTML = empty ? 'Tap what each of you puts in.' :
     `You give <b>${summary(T.give)}</b> and get <b>${summary(T.get)}</b> from ${esc(them.name)}.`;
-  const mortgaged = [V.me, T.to].flatMap(ownedBy).filter((i) => game().props[i].mortgaged);
-  if (mortgaged.length) sum.innerHTML += '<br><small>Mortgaged properties have to be unmortgaged before they can be traded.</small>';
-  tradeEl.querySelector('[data-send]').disabled = empty;
+  // every mortgaged site in the deal is lifted on the spot; someone has to pay for it
+  const inDeal = [...T.give.spaces, ...T.get.spaces].filter((i) => game().props[i].mortgaged);
+  for (const k of Object.keys(T.lift)) if (!inDeal.includes(Number(k))) delete T.lift[k];
+  for (const i of inDeal) if (T.lift[i] !== V.me && T.lift[i] !== T.to) T.lift[i] = T.give.spaces.includes(i) ? T.to : V.me; // receiver by default
+  tradeEl.querySelector('.tlift').innerHTML = inDeal.map((i) => `<div class="tliftrow">
+      <span><b>${esc(SPACES[i].name)}</b> is mortgaged. Lifting it costs <b>${money(liftCost(i))}</b>. Who pays?</span>
+      <div class="seg">${[V.me, T.to].map((pid) => `<button type="button" class="${T.lift[i] === pid ? 'on' : ''}" data-lift="${i}" data-payer="${pid}" style="--c:${colourFor(pid)}">${pid === V.me ? 'You' : esc(them.name)}</button>`).join('')}</div>
+    </div>`).join('');
+  const short = [[V.me, T.give, T.get], [T.to, T.get, T.give]].find(([pid, out, inn]) => {
+    const owed = inDeal.filter((i) => T.lift[i] === pid).reduce((a, i) => a + liftCost(i), 0);
+    return owed && playerById(pid).cash - out.cash + inn.cash < owed;
+  });
+  if (short) sum.innerHTML += `<br><small>${short[0] === V.me ? 'You can’t' : `${esc(them.name)} can’t`} afford to lift ${inDeal.length > 1 ? 'those mortgages' : 'that mortgage'}.</small>`;
+  tradeEl.querySelector('[data-send]').disabled = empty || !!short;
 }
 tradeEl.addEventListener('click', (e) => {
   if (e.target === tradeEl || e.target.closest('[data-tclose]')) return closeTrade();
@@ -747,6 +759,8 @@ tradeEl.addEventListener('click', (e) => {
     pick.classList.toggle('on', k < 0);
     return updateTradeSummary();
   }
+  const lift = e.target.closest('[data-lift]');
+  if (lift) { T.lift[lift.dataset.lift] = lift.dataset.payer; return updateTradeSummary(); }
   const bump = e.target.closest('[data-bump]');
   if (bump) {
     const key = bump.dataset.bump;
@@ -756,7 +770,7 @@ tradeEl.addEventListener('click', (e) => {
     return updateTradeSummary();
   }
   if (e.target.closest('[data-send]')) {
-    const offer = { give: T.give, get: T.get };
+    const offer = { give: T.give, get: T.get, lift: T.lift };
     act(T.counter ? { type: 'counterTrade', id: T.counter, ...offer } : { type: 'proposeTrade', to: T.to, ...offer });
     closeTrade();
   }
@@ -790,6 +804,7 @@ function offerHTML(t) {
     <header><span class="avatar" style="${photos[them.id] ? `background-image:url('${photos[them.id]}')` : ''}"></span>
       <b>${mineOut ? `Your offer to ${esc(them.name)}` : `${esc(them.name)} ${t.counterOf ? 'sent a counter-offer' : 'wants to trade'}`}</b></header>
     <div class="ocols"><div><h3>You get</h3><div class="tchips">${list(youGet)}</div></div><div><h3>You give</h3><div class="tchips">${list(youGive)}</div></div></div>
+    ${Object.entries(t.lift || {}).map(([i, pid]) => `<p class="oliftnote">🏦 <b>${pid === V.me ? 'You pay' : `${esc(nameOf(pid))} pays`} ${money(liftCost(Number(i)))}</b> to lift the mortgage on ${esc(SPACES[i].name)}.</p>`).join('')}
     ${!mineOut && !canAccept ? '<p class="onote">You can accept once the current step (auction, buying) is done.</p>' : ''}
     ${mineOut ? `<p class="onote">Waiting for ${esc(them.name)} to answer.</p>` : ''}
     <div class="btns">${btns}</div></div>`;
