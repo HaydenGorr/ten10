@@ -489,7 +489,7 @@ function renderHud() {
   switch (g.phase) {
     case 'over':
       msg = `<b>${g.winner === V.me ? 'You win! 🎉' : esc(nameOf(g.winner)) + ' wins!'}</b>`;
-      btns = `<button class="act go" data-new>New game</button>`;
+      btns = `<button class="act go" data-new>New game</button><button class="act" data-win>See who won</button>`;
       break;
     case 'preRoll':
       if (mine) {
@@ -542,6 +542,7 @@ function renderHud() {
 }
 $('hud').addEventListener('click', (e) => {
   if (e.target.closest('[data-new]')) return confirmNew();
+  if (e.target.closest('[data-win]')) return showWin(true);
   if (e.target.closest('[data-cards]')) return innerWidth >= 900 ? null : $('stubs').click();
   const s = e.target.closest('[data-show]');
   if (s) return showSpace(Number(s.dataset.show));
@@ -654,9 +655,10 @@ function toast(text) {
 
 // The trade screen: pick what each side puts in (cash, sites, Elvanse cards), send it,
 // and the other player accepts, declines or sends a counter-offer back. The engine
-// checks every rule again (no sites from a group with buildings, mortgages carry over).
+// checks every rule again (no sites from a group with buildings; a mortgaged site is
+// lifted as part of the deal, and the offer says which of the two pays for that).
 const tradeEl = $('trade');
-let T = null;           // the offer being written: { to, give, get, counter }
+let T = null;           // the offer being written: { to, give, get, lift, counter }
 let viewing = null;     // id of the offer open in the reader
 const seenOffers = new Set();
 const blank = () => ({ cash: 0, spaces: [], jailCards: [] });
@@ -664,15 +666,15 @@ const others = () => (game() ? game().players.filter((p) => p.id !== V.me && !p.
 const canTrade = () => game() && game().phase !== 'over' && meP() && !meP().bankrupt;
 const ownedBy = (pid) => Object.entries(game().props).filter(([, pr]) => pr.owner === pid).map(([i]) => Number(i)).sort((a, b) => a - b);
 // sites in a colour group with any houses can't change hands until they're sold
-// and mortgaged sites have to be unmortgaged first (house rule)
 const hasHouses = (i) => SPACES[i].kind === 'property' && SPACES.some((s, k) => s.kind === 'property' && s.group === SPACES[i].group && game().props[k].buildings);
-const blocked = (i) => game().props[i].mortgaged || hasHouses(i);
+const blocked = hasHouses;
+const liftCost = (i) => SPACES[i].price / 2 + Math.ceil(SPACES[i].price / 20); // mortgage + 10%
 
 function chipHTML(i, { on = false, pick = null, off = false } = {}) {
   const sp = SPACES[i];
   const pr = game().props[i];
-  const tag = pr.mortgaged ? '<em>Mortgaged</em>' : off ? '<em>Has houses</em>' : `<small>${money(sp.price)}</small>`;
-  const why = pr.mortgaged ? 'Unmortgage it before trading' : 'Sell the houses on this colour group first';
+  const tag = off ? '<em>Has houses</em>' : pr.mortgaged ? '<em>Mortgaged</em>' : `<small>${money(sp.price)}</small>`;
+  const why = 'Sell the houses on this colour group first';
   const attrs = pick && !off ? `data-pick="${pick}" data-space="${i}"` : '';
   return `<${pick ? 'button type="button"' : 'div'} class="tchip${on ? ' on' : ''}${off ? ' off' : ''}${pr.mortgaged ? ' mort' : ''}" ${attrs} style="--g:${colourOf(sp)}" ${off ? `disabled title="${why}"` : ''}>
     <i></i><span>${esc(sp.name)}</span>${tag}</${pick ? 'button' : 'div'}>`;
@@ -706,11 +708,11 @@ function openTrade(to, counterOf = null) {
   if (!canTrade()) return;
   const list = others();
   if (!list.length) return;
-  T = { to: to || list[0].id, give: blank(), get: blank(), counter: null };
+  T = { to: to || list[0].id, give: blank(), get: blank(), lift: {}, counter: null };
   if (counterOf) {
     // start the counter from the offer as it stands, seen from your side
     const t = game().trades.find((x) => x.id === counterOf);
-    if (t) T = { to: t.from, give: structuredClone(t.get), get: structuredClone(t.give), counter: t.id };
+    if (t) T = { to: t.from, give: structuredClone(t.get), get: structuredClone(t.give), lift: { ...(t.lift || {}) }, counter: t.id };
   }
   pop.hidden = true;
   renderTrade();
@@ -735,7 +737,7 @@ function renderTrade() {
     <div class="thead"><h2>${T.counter ? `Counter ${esc(them.name)}’s offer` : `Trade with ${esc(them.name)}`}</h2><button type="button" class="tclose" data-tclose aria-label="Close">✕</button></div>
     ${tabs}
     <div class="tsides">${sideHTML('give', V.me)}<div class="tswap" aria-hidden="true">⇄</div>${sideHTML('get', T.to)}</div>
-    <div class="tfoot"><p class="tsum"></p><div class="btns"><button type="button" class="act" data-tclose>Cancel</button><button type="button" class="act go" data-send>${T.counter ? 'Send counter-offer' : 'Send offer'}</button></div></div>
+    <div class="tfoot"><div class="tlift"></div><p class="tsum"></p><div class="btns"><button type="button" class="act" data-tclose>Cancel</button><button type="button" class="act go" data-send>${T.counter ? 'Send counter-offer' : 'Send offer'}</button></div></div>
   </div>`;
   updateTradeSummary();
 }
@@ -746,9 +748,20 @@ function updateTradeSummary() {
   const empty = !T.give.cash && !T.get.cash && !T.give.spaces.length && !T.get.spaces.length && !T.give.jailCards.length && !T.get.jailCards.length;
   sum.innerHTML = empty ? 'Tap what each of you puts in.' :
     `You give <b>${summary(T.give)}</b> and get <b>${summary(T.get)}</b> from ${esc(them.name)}.`;
-  const mortgaged = [V.me, T.to].flatMap(ownedBy).filter((i) => game().props[i].mortgaged);
-  if (mortgaged.length) sum.innerHTML += '<br><small>Mortgaged properties have to be unmortgaged before they can be traded.</small>';
-  tradeEl.querySelector('[data-send]').disabled = empty;
+  // every mortgaged site in the deal is lifted on the spot; someone has to pay for it
+  const inDeal = [...T.give.spaces, ...T.get.spaces].filter((i) => game().props[i].mortgaged);
+  for (const k of Object.keys(T.lift)) if (!inDeal.includes(Number(k))) delete T.lift[k];
+  for (const i of inDeal) if (T.lift[i] !== V.me && T.lift[i] !== T.to) T.lift[i] = T.give.spaces.includes(i) ? T.to : V.me; // receiver by default
+  tradeEl.querySelector('.tlift').innerHTML = inDeal.map((i) => `<div class="tliftrow">
+      <span><b>${esc(SPACES[i].name)}</b> is mortgaged. Lifting it costs <b>${money(liftCost(i))}</b>. Who pays?</span>
+      <div class="seg">${[V.me, T.to].map((pid) => `<button type="button" class="${T.lift[i] === pid ? 'on' : ''}" data-lift="${i}" data-payer="${pid}" style="--c:${colourFor(pid)}">${pid === V.me ? 'You' : esc(them.name)}</button>`).join('')}</div>
+    </div>`).join('');
+  const short = [[V.me, T.give, T.get], [T.to, T.get, T.give]].find(([pid, out, inn]) => {
+    const owed = inDeal.filter((i) => T.lift[i] === pid).reduce((a, i) => a + liftCost(i), 0);
+    return owed && playerById(pid).cash - out.cash + inn.cash < owed;
+  });
+  if (short) sum.innerHTML += `<br><small>${short[0] === V.me ? 'You can’t' : `${esc(them.name)} can’t`} afford to lift ${inDeal.length > 1 ? 'those mortgages' : 'that mortgage'}.</small>`;
+  tradeEl.querySelector('[data-send]').disabled = empty || !!short;
 }
 tradeEl.addEventListener('click', (e) => {
   if (e.target === tradeEl || e.target.closest('[data-tclose]')) return closeTrade();
@@ -763,6 +776,8 @@ tradeEl.addEventListener('click', (e) => {
     pick.classList.toggle('on', k < 0);
     return updateTradeSummary();
   }
+  const lift = e.target.closest('[data-lift]');
+  if (lift) { T.lift[lift.dataset.lift] = lift.dataset.payer; return updateTradeSummary(); }
   const bump = e.target.closest('[data-bump]');
   if (bump) {
     const key = bump.dataset.bump;
@@ -772,7 +787,7 @@ tradeEl.addEventListener('click', (e) => {
     return updateTradeSummary();
   }
   if (e.target.closest('[data-send]')) {
-    const offer = { give: T.give, get: T.get };
+    const offer = { give: T.give, get: T.get, lift: T.lift };
     act(T.counter ? { type: 'counterTrade', id: T.counter, ...offer } : { type: 'proposeTrade', to: T.to, ...offer });
     closeTrade();
   }
@@ -806,6 +821,7 @@ function offerHTML(t) {
     <header><span class="avatar" style="${photos[them.id] ? `background-image:url('${photos[them.id]}')` : ''}"></span>
       <b>${mineOut ? `Your offer to ${esc(them.name)}` : `${esc(them.name)} ${t.counterOf ? 'sent a counter-offer' : 'wants to trade'}`}</b></header>
     <div class="ocols"><div><h3>You get</h3><div class="tchips">${list(youGet)}</div></div><div><h3>You give</h3><div class="tchips">${list(youGive)}</div></div></div>
+    ${Object.entries(t.lift || {}).map(([i, pid]) => `<p class="oliftnote">🏦 <b>${pid === V.me ? 'You pay' : `${esc(nameOf(pid))} pays`} ${money(liftCost(Number(i)))}</b> to lift the mortgage on ${esc(SPACES[i].name)}.</p>`).join('')}
     ${!mineOut && !canAccept ? '<p class="onote">You can accept once the current step (auction, buying) is done.</p>' : ''}
     ${mineOut ? `<p class="onote">Waiting for ${esc(them.name)} to answer.</p>` : ''}
     <div class="btns">${btns}</div></div>`;
@@ -856,6 +872,101 @@ function onTradeState(events) {
 
 /* ---------- state ---------- */
 
+/* ---------- win screen + confetti ---------- */
+
+// When the last rival goes bankrupt everyone sees who won, with confetti fired out of
+// both bottom corners. "See the board" hides it; the action panel can bring it back.
+const winEl = $('win');
+const confettiCv = $('confetti');
+let winShown = false;   // showing now
+let winSeen = false;    // already shown for this finished game
+function winHTML(g) {
+  const w = playerById(g.winner);
+  const mine = g.winner === V.me;
+  const owned = Object.values(g.props).filter((pr) => pr.owner === w.id);
+  const houses = owned.reduce((n, pr) => n + (pr.buildings === 5 ? 0 : pr.buildings), 0);
+  const hotels = owned.filter((pr) => pr.buildings === 5).length;
+  const out = g.eliminated.map((id) => esc(youOr(id).replace(/^You$/, 'you'))).join(' and ');
+  const stat = (n, label) => `<div><b>${n}</b><span>${label}</span></div>`;
+  return `<div class="wincard" style="--c:${colourFor(w.id)}">
+    <div class="winpics"><span class="avatar big" style="${photos[w.id] ? `background-image:url('${photos[w.id]}')` : ''}"><i>👑</i></span><img class="windog" src="/gate-dog.gif" alt="" data-again></div>
+    <small>Game over</small>
+    <h2>${mine ? 'You win!' : esc(w.name) + ' wins!'}</h2>
+    <p>${mine ? `You bankrupted ${out}.` : `${esc(w.name)} bankrupted ${out}.`} ${mine ? 'Dance it out 🐶' : 'Next time! 🐶'}</p>
+    <div class="winstats">${stat(money(w.cash), 'cash')}${stat(owned.length, owned.length === 1 ? 'property' : 'properties')}${stat(houses + hotels, hotels ? `house${houses === 1 ? '' : 's'} & hotels` : houses === 1 ? 'house' : 'houses')}</div>
+    <div class="btns"><button class="act go" data-new>New game</button><button class="act" data-board>See the board</button></div>
+  </div>`;
+}
+function showWin(party = true) {
+  const g = game();
+  if (!g || g.phase !== 'over' || !g.winner) return;
+  winEl.innerHTML = winHTML(g);
+  winEl.style.setProperty('--c', colourFor(g.winner));
+  winEl.hidden = false;
+  winShown = winSeen = true;
+  if (party) setTimeout(fireConfetti, 250);
+}
+function hideWin() { winEl.hidden = true; winShown = false; }
+winEl.addEventListener('click', (e) => {
+  if (e.target.closest('[data-new]')) { hideWin(); return send({ type: 'newGame' }); }
+  if (e.target.closest('[data-again]')) return fireConfetti();
+  if (e.target.closest('[data-board]') || e.target === winEl) hideWin();
+});
+
+const CONFETTI = ['#8b5cf6', '#ec4899', '#facc15', '#22d3ee', '#4ade80', '#fb923c', '#f87171', '#ffffff'];
+const bits = [];
+let confettiRaf = 0, confettiLast = 0;
+function burst(x, y, angle, spread, count, speed) {
+  for (let k = 0; k < count; k++) {
+    const a = angle + (Math.random() - 0.5) * spread;
+    const v = speed * (0.55 + Math.random() * 0.6);
+    bits.push({
+      x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v,
+      w: 7 + Math.random() * 7, h: 4 + Math.random() * 5, round: Math.random() < 0.2,
+      spin: Math.random() * 6.3, vspin: (Math.random() - 0.5) * 14, flip: Math.random() * 6.3, vflip: 4 + Math.random() * 8,
+      colour: CONFETTI[(Math.random() * CONFETTI.length) | 0], life: 0,
+    });
+  }
+}
+function fireConfetti() {
+  const W = innerWidth, H = innerHeight, sp = Math.max(W, H) * 1.5;
+  const n = matchMedia('(prefers-reduced-motion: reduce)').matches ? 40 : W < 600 ? 110 : 170;
+  const waves = [0, 450, 900];
+  waves.forEach((t, k) => setTimeout(() => {
+    burst(0, H, -Math.PI / 3.1, 0.7, n * (k ? 0.5 : 1), sp);
+    burst(W, H, -Math.PI + Math.PI / 3.1, 0.7, n * (k ? 0.5 : 1), sp);
+    if (k === 1) burst(W / 2, -20, Math.PI / 2, 2.2, n * 0.6, sp * 0.25);
+    if (!confettiRaf) { confettiLast = performance.now(); confettiRaf = requestAnimationFrame(drawConfetti); }
+  }, t));
+}
+function drawConfetti(now) {
+  const dt = Math.min(0.033, (now - confettiLast) / 1000);
+  confettiLast = now;
+  const dpr = Math.min(devicePixelRatio, 2), W = innerWidth, H = innerHeight;
+  if (confettiCv.width !== W * dpr || confettiCv.height !== H * dpr) { confettiCv.width = W * dpr; confettiCv.height = H * dpr; }
+  const ctx = confettiCv.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  for (let k = bits.length - 1; k >= 0; k--) {
+    const b = bits[k];
+    b.life += dt;
+    const drag = Math.exp(-dt * (b.vy > 0 ? 2.6 : 1.4)); // air slows them, more once they tumble down
+    b.vx *= drag; b.vy = b.vy * drag + 900 * dt;
+    b.vy = Math.min(b.vy, 260 + 40 * Math.sin(b.flip));
+    b.x += (b.vx + Math.sin(b.life * 3 + b.spin) * 30) * dt; b.y += b.vy * dt;
+    b.spin += b.vspin * dt; b.flip += b.vflip * dt;
+    if (b.y > H + 30 || b.life > 9) { bits.splice(k, 1); continue; }
+    ctx.save();
+    ctx.translate(b.x, b.y); ctx.rotate(b.spin); ctx.scale(1, Math.cos(b.flip));
+    ctx.globalAlpha = Math.min(1, (9 - b.life) * 2);
+    ctx.fillStyle = b.colour;
+    if (b.round) { ctx.beginPath(); ctx.arc(0, 0, b.h * 0.8, 0, 6.3); ctx.fill(); } else ctx.fillRect(-b.w / 2, -b.h / 2, b.w, b.h);
+    ctx.restore();
+  }
+  confettiRaf = bits.length ? requestAnimationFrame(drawConfetti) : 0;
+  if (!bits.length) ctx.clearRect(0, 0, W, H);
+}
+
 function onState(m) {
   prev = V && V.game;
   V = m;
@@ -884,6 +995,10 @@ function onState(m) {
   renderHud();
   renderLog();
   onTradeState(m.events);
+  const g = m.game;
+  if (!g || g.phase !== 'over') { winSeen = false; if (winShown) hideWin(); }
+  else if (m.events.some((e) => e.type === 'gameOver')) setTimeout(() => showWin(true), 700); // once the last move settles
+  else if (!winSeen) showWin(true); // opening the page on a finished game
   if (performance.now() < rollingUntil) setTimeout(renderHud, 520);
 }
 

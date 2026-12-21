@@ -245,6 +245,16 @@ button.tchip.on::after { content: '✓'; position: absolute; top: -7px; right: -
 .tchip.off { opacity: .35; cursor: not-allowed; }
 .tnone { margin: 2px 0; color: var(--muted); font-size: 13px; grid-column: 1 / -1; }
 .tfoot { flex: none; border-top: 1px solid var(--line); margin-top: 12px; padding-top: 10px; }
+.tlift { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+.tlift:empty { display: none; }
+.tliftrow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 10px; border-radius: 12px; background: rgba(249,168,212,.08); border: 1px solid rgba(249,168,212,.3); font-size: 13px; }
+.tliftrow span { flex: 1; min-width: 180px; color: var(--muted); }
+.tliftrow b { color: var(--text); }
+.seg { display: flex; border-radius: 999px; overflow: hidden; border: 1px solid var(--line); }
+.seg button { padding: 6px 12px; font-size: 13px; font-weight: 700; background: transparent; color: var(--muted); border: 0; }
+.seg button.on { background: var(--c); color: #fff; }
+.oliftnote { margin: 10px 0 0; font-size: 13px; color: var(--muted); }
+.oliftnote b { color: var(--text); }
 .tsum { margin: 0; font-size: 14px; color: var(--muted); }
 .tsum b { color: var(--text); }
 .tsum small { color: #f9a8d4; }
@@ -276,3 +286,24 @@ button.tchip.on::after { content: '✓'; position: absolute; top: -7px; right: -
 .offerbar span { flex: 1; }
 .offerbar u { text-decoration: none; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: rgba(255,255,255,.12); }
 .offerbar.in u { background: var(--grad); color: #fff; }
+
+/* win screen */
+.win { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; padding: 20px; background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--c, #8b5cf6) 35%, rgba(10,8,30,.6)), rgba(10,8,30,.82)); backdrop-filter: blur(4px); animation: fade .25s; }
+.win[hidden] { display: none; }
+.wincard { width: min(380px, 100%); text-align: center; background: var(--panel-solid); border: 1px solid var(--line); border-top: 5px solid var(--c); border-radius: 24px; padding: 26px 22px 20px; box-shadow: 0 30px 80px rgba(0,0,0,.55); animation: winpop .55s cubic-bezier(.2,1.4,.4,1); }
+@keyframes winpop { from { transform: scale(.6) translateY(30px); opacity: 0; } }
+.winpics { position: relative; display: flex; justify-content: center; align-items: flex-end; margin-bottom: 14px; }
+.avatar.big { position: relative; width: 104px; height: 104px; border-width: 4px; border-color: var(--c); background-color: var(--c); box-shadow: 0 0 0 6px color-mix(in srgb, var(--c) 30%, transparent), 0 0 40px color-mix(in srgb, var(--c) 60%, transparent); }
+.avatar.big i { position: absolute; top: -30px; left: 50%; transform: translateX(-50%) rotate(-8deg); font-style: normal; font-size: 38px; animation: crown 1.6s ease-in-out infinite; }
+@keyframes crown { 50% { transform: translateX(-50%) rotate(8deg) translateY(-4px); } }
+.windog { position: absolute; right: calc(50% - 112px); bottom: -8px; width: 62px; height: 62px; border-radius: 16px; background: #fff; padding: 3px; object-fit: contain; border: 3px solid var(--c); cursor: pointer; }
+.wincard small { display: block; text-transform: uppercase; letter-spacing: .14em; font-size: 12px; font-weight: 700; color: var(--muted); }
+.wincard h2 { margin: 2px 0 6px; font-size: 40px; line-height: 1.05; font-weight: 800; background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.wincard p { margin: 0 0 16px; color: var(--muted); font-size: 15px; }
+.winstats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 4px; }
+.winstats div { background: rgba(255,255,255,.06); border: 1px solid var(--line); border-radius: 14px; padding: 10px 4px; display: flex; flex-direction: column; }
+.winstats b { font-size: 18px; }
+.winstats span { font-size: 12px; color: var(--muted); }
+.wincard .btns { display: flex; gap: 8px; margin-top: 14px; }
+.wincard .btns .act { flex: 1; }
+.confetti { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 41; pointer-events: none; }
