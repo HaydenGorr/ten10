@@ -19,12 +19,17 @@ let V = null;         // latest state from the server
 let prev = null;      // the one before, for animating what changed
 const photos = {};
 for (const id of ['player-hayden', 'player-rachel']) photos[id] = localStorage.getItem('mono.photo.' + id);
+for (const id of ['bot-1', 'bot-2', 'bot-3']) photos[id] = '/gate-dog.gif'; // bots are all dancing dogs
 
 const game = () => V && V.game;
 const meP = () => game() && game().players.find((p) => p.id === V.me);
 const playerById = (id) => game() && game().players.find((p) => p.id === id);
-const nameOf = (id) => (id ? (V.people.find((p) => p.id === id) || playerById(id) || { name: id }).name : 'the bank');
-const colourFor = (id) => (V.people.find((p) => p.id === id) || {}).colour || '#888';
+const seatInfo = (id) => V.people.find((p) => p.id === id) || V.bots.find((p) => p.id === id);
+const isBot = (id) => V.bots.some((b) => b.id === id);
+const nameOf = (id) => (id ? (seatInfo(id) || playerById(id) || { name: id }).name : 'the bank');
+const colourFor = (id) => (seatInfo(id) || {}).colour || '#888';
+// "a", "a and b", "a, b and c"
+const listOf = (a) => (a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' : '') + a[a.length - 1];
 const youOr = (id) => (id === V.me ? 'You' : nameOf(id));
 const legal = (type, extra = {}) => V.legal.find((a) => a.type === type && Object.entries(extra).every(([k, v]) => a[k] === v));
 
@@ -124,8 +129,16 @@ const pieces = new Map(); // player id -> { mesh, shown: board index, path: [] }
 // in bed, pieces lie in the bed square instead of the "just visiting" strip
 function spot(i, n, count, inBed) {
   if (i === 10) {
-    const [x, y] = inBed ? [C * 0.62, S - C * 0.62] : [C * 0.18 + n * 0.2 * C, S - C * 0.18];
-    return toWorld(inBed ? [x + (n - (count - 1) / 2) * C * 0.22, y] : [x, y]);
+    const gap = Math.min(0.2, 0.7 / Math.max(1, count - 1)) * C;
+    const [x, y] = inBed ? [C * 0.62, S - C * 0.62] : [C * 0.18 + n * gap, S - C * 0.18];
+    return toWorld(inBed ? [x + (n - (count - 1) / 2) * gap, y] : [x, y]);
+  }
+  if (count > 2) { // a crowd stands in two columns
+    const corner = i % 10 === 0;
+    const row = Math.floor(n / 2), rows = Math.ceil(count / 2);
+    const alone = n === count - 1 && count % 2;
+    const x = alone ? 0 : (n % 2 ? 1 : -1) * (corner ? C * 0.24 : W * 0.24);
+    return toWorld(tilePoint(i, x, (row - (rows - 1) / 2) * C * 0.31 + (corner ? 0 : C * 0.08)));
   }
   const off = (n - (count - 1) / 2) * C * 0.27;
   return toWorld(tilePoint(i, 0, i % 10 === 0 ? off : off + C * 0.08));
@@ -172,6 +185,7 @@ function layoutPieces(dt) {
   for (const [key, list] of Object.entries(byTile)) {
     list.forEach((pc, n) => {
       if (key === 'moving') {
+        pc.mesh.scale.setScalar(THREE.MathUtils.lerp(pc.mesh.scale.x, 1, Math.min(1, dt * 10)));
         pc.t += dt / (pc.to.glide ? 0.7 : pc.path.length > 8 ? 0.11 : 0.2);
         const k = Math.min(1, pc.t);
         const a = spot(pc.from, 0, 1), b = spot(pc.to.to, 0, 1, pc.to.glide);
@@ -182,6 +196,7 @@ function layoutPieces(dt) {
       }
       const target = spot(pc.shown, n, list.length, key.endsWith('bed'));
       pc.mesh.position.lerp(target, Math.min(1, dt * 10));
+      pc.mesh.scale.setScalar(THREE.MathUtils.lerp(pc.mesh.scale.x, list.length > 2 ? 0.72 : 1, Math.min(1, dt * 10)));
       pc.mesh.position.y = 0;
     });
   }
@@ -442,15 +457,17 @@ const photoInput = $('photo');
 let photoFor = null;
 function renderPlayers() {
   const g = game();
-  const list = g ? g.players : V.people.map((p) => ({ ...p, cash: null }));
+  const list = g ? g.players : V.seats.map((id) => ({ ...seatInfo(id), cash: null }));
+  $('players').classList.toggle('many', list.length > 2);
+  $('players').style.setProperty('--n', list.length);
   $('players').innerHTML = list.map((p, n) => {
     const owned = g ? Object.entries(g.props).filter(([, pr]) => pr.owner === p.id).map(([i]) => Number(i)) : [];
     const turn = g && g.phase !== 'over' && n === g.current;
-    const badges = g ? [p.inJail ? '😴 in bed' : '', p.jailCards.length ? `💊×${p.jailCards.length}` : '', p.bankrupt ? 'bankrupt' : '', V.online.includes(p.id) ? '' : 'away'].filter(Boolean) : [];
+    const badges = g ? [p.inJail ? (list.length > 2 ? '😴' : '😴 in bed') : '', p.jailCards.length ? `💊×${p.jailCards.length}` : '', p.bankrupt ? 'bankrupt' : '', p.bankrupt ? '' : isBot(p.id) ? '🤖' : V.online.includes(p.id) ? '' : 'away'].filter(Boolean) : [];
     return `<button type="button" class="player${turn ? ' turn' : ''}${p.bankrupt ? ' out' : ''}" data-id="${p.id}" style="--c:${colourFor(p.id)}">
       <span class="avatar" style="${photos[p.id] ? `background-image:url('${photos[p.id]}')` : ''}"></span>
-      <span><div class="name">${esc(p.name)}${p.id === V.me ? ' <small>(you)</small>' : ''}</div>
-      <div class="cash">${p.cash == null ? (V.online.includes(p.id) ? 'here' : 'away') : money(p.cash)}${badges.length ? ' · ' + badges.join(' · ') : ''}</div></span>
+      <span class="who"><div class="name">${esc(p.name)}${p.id === V.me ? ' <small>(you)</small>' : ''}</div>
+      <div class="cash">${p.cash == null ? (isBot(p.id) ? '🤖 bot' : V.online.includes(p.id) ? 'here' : 'away') : money(p.cash)}${badges.length ? `<span class="badges"><span class="dot"> · </span>${badges.join(' · ')}</span>` : ''}</div></span>
       <span class="owned">${owned.map((i) => `<i style="--g:${colourOf(SPACES[i])}"></i>`).join('')}</span>
       ${p.id === V.me ? '<span class="hint">Tap to change photo</span>' : ''}
       ${g && p.id !== V.me && !p.bankrupt && canTrade() ? '<span class="tradebtn">⇄ Trade</span>' : ''}</button>`;
@@ -529,7 +546,7 @@ function renderHud() {
         const cash = me.cash;
         btns = [1, 10, 50, 100].map((k) => a.highBid + k).filter((v) => v <= cash).map((v) => button(money(v), { type: 'bid', amount: v }, 'go')).join('') +
           button('Pass', legal('pass') && { type: 'pass' }) + `<button class="act ghost" data-show="${sp.index}">Card</button>`;
-      } else msg += ' You’re out.';
+      } else if (me) msg += ' You’re out.';
       break;
     }
     case 'debt': {
@@ -552,6 +569,7 @@ function renderHud() {
       break;
     }
   }
+  if (!me && g.phase !== 'over') msg += ' <small>You’re watching this one.</small>';
   hud.innerHTML = offersBarHTML() + `<div class="hudrow">${dice}<div class="msg">${msg}</div></div>${btns ? `<div class="btns">${btns}</div>` : ''}${lastLine ? `<div class="last">${lastLine}</div>` : ''}`;
 }
 $('hud').addEventListener('click', (e) => {
@@ -566,26 +584,44 @@ $('hud').addEventListener('click', (e) => {
   const t = e.target.closest('[data-token]');
   if (t) return send({ type: 'pick', token: t.dataset.token });
   if (e.target.closest('[data-limit]')) return send({ type: 'rules', limitedBuildings: !V.rules.limitedBuildings });
+  const seat = e.target.closest('[data-seat]');
+  if (seat) return send({ type: 'seat', id: seat.dataset.seat, playing: seat.getAttribute('aria-checked') !== 'true' });
+  const bots = e.target.closest('[data-bots]');
+  if (bots) return send({ type: 'bots', count: Number(bots.dataset.bots) });
   if (e.target.closest('[data-start]')) return send({ type: 'start' });
 });
 
 /* ---------- lobby ---------- */
 
 function lobbyHTML() {
-  const other = V.people.find((p) => p.id !== V.me);
+  const playing = (id) => V.seats.includes(id);
   const taken = (t) => Object.entries(V.picks).find(([, v]) => v === t);
   const tokens = V.tokens.map((t) => {
     const by = taken(t);
     const cls = by ? (by[0] === V.me ? 'picked' : 'taken') : '';
-    return `<button class="token ${cls}" data-token="${t}" ${by && by[0] !== V.me ? 'disabled' : ''} style="${by ? `--c:${colourFor(by[0])}` : ''}">
+    return `<button class="token ${cls}" data-token="${t}" ${(by && by[0] !== V.me) || !playing(V.me) ? 'disabled' : ''} style="${by ? `--c:${colourFor(by[0])}` : ''}">
       <span class="emoji">${TOKEN_LABEL[t][0]}</span><span>${TOKEN_LABEL[t][1]}</span>${by && by[0] !== V.me ? `<small>${esc(nameOf(by[0]))}</small>` : ''}</button>`;
   }).join('');
-  return `<div class="lobby"><h2>New game</h2><p>Pick your piece. ${esc(other.name)} ${V.online.includes(other.id) ? 'is here' : 'isn’t here yet, but can join any time'}.</p>
+  const people = [...V.people].sort((a, b) => (b.id === V.me) - (a.id === V.me)).map((p) => {
+    const where = p.id === V.me ? 'You' : V.online.includes(p.id) ? 'Here now' : 'Not here yet, can join any time';
+    return `<button type="button" class="rule seat" role="switch" aria-checked="${playing(p.id)}" data-seat="${p.id}" style="--c:${p.colour}">
+      <span class="avatar" style="${photos[p.id] ? `background-image:url('${photos[p.id]}')` : ''}"></span>
+      <span><b>${esc(p.name)}</b><small>${playing(p.id) ? where : 'Sitting this one out'}</small></span><i class="switch"></i></button>`;
+  }).join('');
+  const bots = V.bots.filter((b) => playing(b.id));
+  const canAdd = bots.length < V.bots.length && V.seats.length < V.maxSeats;
+  const canDrop = bots.length > 0 && V.seats.length > 2;
+  return `<div class="lobby"><h2>New game</h2>
+    <div class="seats">${people}
+      <div class="rule botrow"><span class="botpics">${bots.length ? bots.map((b) => `<span class="avatar" style="--c:${b.colour};background-image:url('${photos[b.id]}')"></span>`).join('') : '<span class="avatar none">🤖</span>'}</span>
+        <span><b>${bots.length ? `${bots.length} bot${bots.length > 1 ? 's' : ''}` : 'No bots'}</b><small>${bots.length ? listOf(bots.map((b) => esc(b.name))) : 'Add up to 3 to play against'}</small></span>
+        <span class="stepper"><button type="button" data-bots="${bots.length - 1}" aria-label="Remove a bot" ${canDrop ? '' : 'disabled'}>−</button><button type="button" data-bots="${bots.length + 1}" aria-label="Add a bot" ${canAdd ? '' : 'disabled'}>+</button></span></div></div>
+    <p>${playing(V.me) ? 'Pick your piece.' : 'You’re sitting out, so you’ll be watching.'}</p>
     <div class="tokens">${tokens}</div>
     <button type="button" class="rule" role="switch" aria-checked="${!V.rules.limitedBuildings}" data-limit>
       <span><b>Unlimited houses and hotels</b><small>${V.rules.limitedBuildings ? 'Off: the bank has 32 houses and 12 hotels' : 'On: the bank never runs out'}</small></span><i class="switch"></i></button>
-    <button class="act go wide" data-start>Start the game</button>
-    <p class="small">UK rules with £2,000 each, £200 for passing GO. Anything not picked is handed out at random.</p></div>`;
+    <button class="act go wide" data-start>Start with ${V.seats.length} players</button>
+    <p class="small">UK rules with £2,000 each, £200 for passing GO. Unpicked pieces are handed out.</p></div>`;
 }
 
 /* ---------- popups: a tile's card, a drawn card, confirm ---------- */
@@ -611,12 +647,15 @@ function showSpace(i) {
 }
 function showDrawn(e) {
   const deck = e.deck === 'chance' ? 'Chance' : 'Community Chest';
+  // a bot's card never covers something you have open, and closes by itself
+  if (isBot(e.player) && !pop.hidden && !pop.querySelector('.drawn')) return;
   openPop(`<div class="drawn ${e.deck}"><small>${esc(youOr(e.player))} drew</small><b>${deck}</b><p>${esc(e.text)}</p><span class="tapclose">Tap to close</span></div>`);
+  if (isBot(e.player)) { const card = pop.firstChild; setTimeout(() => { if (pop.firstChild === card) pop.hidden = true; }, 3000); }
 }
 function confirmNew() {
   const g = game();
   if (g && g.phase === 'over') return send({ type: 'newGame' });
-  openPop(`<div class="note-card"><b>Start a new game?</b><span>This game ends for both of you.</span><div class="btns"><button class="act bad" data-new-yes>End it</button><button class="act">Keep playing</button></div></div>`);
+  openPop(`<div class="note-card"><b>Start a new game?</b><span>This game ends for everyone.</span><div class="btns"><button class="act bad" data-new-yes>End it</button><button class="act">Keep playing</button></div></div>`);
 }
 $('menu').onclick = () => (game() ? confirmNew() : null);
 
@@ -903,13 +942,14 @@ function winHTML(g) {
   const owned = Object.values(g.props).filter((pr) => pr.owner === w.id);
   const houses = owned.reduce((n, pr) => n + (pr.buildings === 5 ? 0 : pr.buildings), 0);
   const hotels = owned.filter((pr) => pr.buildings === 5).length;
-  const out = g.eliminated.map((id) => esc(youOr(id).replace(/^You$/, 'you'))).join(' and ');
+  const out = listOf(g.eliminated.map((id) => esc(youOr(id).replace(/^You$/, 'you'))));
+  const beat = g.eliminated.length > 1 ? 'outlasted' : 'bankrupted';
   const stat = (n, label) => `<div><b>${n}</b><span>${label}</span></div>`;
   return `<div class="wincard" style="--c:${colourFor(w.id)}">
     <div class="winpics"><span class="avatar big" style="${photos[w.id] ? `background-image:url('${photos[w.id]}')` : ''}"><i>👑</i></span><img class="windog" src="/gate-dog.gif" alt="" data-again></div>
     <small>Game over</small>
     <h2>${mine ? 'You win!' : esc(w.name) + ' wins!'}</h2>
-    <p>${mine ? `You bankrupted ${out}.` : `${esc(w.name)} bankrupted ${out}.`} ${mine ? 'Dance it out 🐶' : 'Next time! 🐶'}</p>
+    <p>${mine ? `You ${beat} ${out}.` : `${esc(w.name)} ${beat} ${out}.`} ${mine ? 'Dance it out 🐶' : 'Next time! 🐶'}</p>
     <div class="winstats">${stat(money(w.cash), 'cash')}${stat(owned.length, owned.length === 1 ? 'property' : 'properties')}${stat(houses + hotels, hotels ? `house${houses === 1 ? '' : 's'} & hotels` : houses === 1 ? 'house' : 'houses')}</div>
     <div class="btns"><button class="act go" data-new>New game</button><button class="act" data-board>See the board</button></div>
   </div>`;
@@ -1000,6 +1040,7 @@ function onState(m) {
     const line = describe(e);
     if (line) { log.push(line); lastLine = line; }
     if (e.type === 'card') setTimeout(() => showDrawn(e), 900);
+    if (e.type === 'tradeDeclined' && !((prev && prev.trades) || []).some((t) => t.id === e.id && [t.from, t.to].includes(V.me))) continue; // not your offer
     if (['gameOver', 'bankrupt', 'started', 'abandoned', 'tradeDone', 'tradeDeclined', 'potWon'].includes(e.type) && line) toast(line);
   }
   if (m.events.some((e) => e.type === 'started' || e.type === 'abandoned')) { pop.hidden = true; }
