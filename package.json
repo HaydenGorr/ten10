@@ -6,7 +6,7 @@
   "private": true,
   "scripts": {
     "start": "node server.js",
-    "test": "node test/run.js && node test/battleships.js && node test/gate.js && node test/monopoly.js && node test/monopoly-store.js && node test/monopoly-room.js"
+    "test": "node test/run.js && node test/battleships.js && node test/gate.js && node test/monopoly.js && node test/monopoly-bot.js && node test/monopoly-store.js && node test/monopoly-room.js"
   },
   "engines": {
     "node": ">=18"
