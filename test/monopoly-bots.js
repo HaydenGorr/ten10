@@ -4,7 +4,7 @@
 const assert = require('assert');
 const { EventEmitter } = require('events');
 const { createTable } = require('../lib/monopoly/room');
-const { safeAction, pause } = require('../lib/monopoly/bots');
+const { safeAction, pause, drawNames, BOT_NAMES } = require('../lib/monopoly/bots');
 const engine = require('../lib/monopoly/engine');
 
 function memStore(seed = 3) {
@@ -62,12 +62,16 @@ function table(opts) {
     r.say({ type: 'seat', id: 'player-rachel', playing: true }); await tick();
     h.say({ type: 'bots', count: 3 }); await tick();
     h.say({ type: 'pick', token: 'bowl' }); await tick();
+    const shown = h.last().bots.map((b) => b.name);
     h.say({ type: 'start' }); await tick(0);
     const ps = h.last().game.players;
     assert.deepStrictEqual(ps.map((p) => p.kind), ['human', 'human', 'bot', 'bot', 'bot']);
     assert.strictEqual(ps[0].token, 'bowl');
     assert.strictEqual(new Set(ps.map((p) => p.token)).size, 5, 'five different pieces');
     assert.deepStrictEqual(h.last().bots.map((b) => b.id), ['bot-1', 'bot-2', 'bot-3']);
+    assert.deepStrictEqual([...shown].sort(), ['Benj', 'JJ', 'Lorelai'], 'each bot has its own name');
+    assert.deepStrictEqual(ps.slice(2).map((p) => p.name), shown, 'the names in the lobby are the names in the game');
+    assert.deepStrictEqual(h.last().bots.map((b) => b.name), shown);
     h.say({ type: 'bots', count: 0 }); await tick();
     assert.strictEqual(h.last().game.players.length, 5, 'seats are fixed once the game is going');
   }
@@ -116,6 +120,10 @@ function table(opts) {
     const left = JSON.stringify(store.current()); await tick(20);
     assert.strictEqual(JSON.stringify(store.current()), left, 'nothing happens while nobody is here');
   }
+
+  // ---- names are drawn at random ----
+  const first = new Set(Array.from({ length: 200 }, () => drawNames()['bot-1']));
+  assert.deepStrictEqual([...first].sort(), [...BOT_NAMES].sort(), 'any name can come up first');
 
   // ---- pacing ----
   const before = { players: [{ id: 'bot-1', pos: 0 }] };

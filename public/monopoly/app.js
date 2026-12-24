@@ -118,6 +118,7 @@ function fit() {
   controls.minDistance = hi * 0.45;
   controls.maxDistance = hi * 1.3;
   controls.update();
+  renderer.render(scene, camera); // resizing wipes the canvas: redraw now, or the board blinks
 }
 new ResizeObserver(fit).observe(stage);
 fit();
