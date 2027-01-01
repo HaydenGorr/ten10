@@ -20,6 +20,16 @@ A two-player trading card game at `/pink-city`, with the rules of the card game 
 - Two things the published rules leave open: an empty bonus pile pays no bonus, and a round level after every tie-break gives nobody a garland.
 - Locally, `DUELLE_GATE=off npm start`, then `/pink-city/?as=player-hayden` and `/pink-city/?as=player-rachel`.
 
+## Doggy Paddle
+
+A two-player tile game at `/doggy-paddle`, with the rules of Azul and our own name, art, wording and pool layout. Take matching tiles off the floats, fill your steps, and each full step slides a tile into your pool to score.
+
+- `public/doggy-paddle/rules.js` holds the numbers, where each tile belongs and whether a move is legal; the page and the server share it. `lib/doggy-paddle/engine.js` plays the moves and scores, `lib/doggy-paddle/room.js` is the table (`/doggy-paddle/ws`).
+- Saved like Monopoly: Postgres table `doggy_paddle_game`, otherwise `data/doggy_paddle-game.json`.
+- The move that takes the last tiles also scores the round and deals the next, so nobody has to press anything. The saved `tally` lets each browser show that scoring once, even to someone who was away.
+- The pool shifts each row by two, not by one as in the published game, so the neighbours differ. The published rules don't cover a first-player marker taken with every penalty space full: here the duck costs nothing then, but still starts the next round.
+- Locally, `DUELLE_GATE=off npm start`, then `/doggy-paddle/?as=player-hayden` and `/doggy-paddle/?as=player-rachel`.
+
 ## Wordle
 
 A two-player Wordle duel. Each player secretly picks a word for the other, then you race to crack it.
