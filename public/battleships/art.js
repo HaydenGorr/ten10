@@ -129,8 +129,8 @@ window.BattleArt = (() => {
       + `<path d="M183 76 C204 74 219 96 212 124 C200 126 190 108 183 76Z" fill="${INK}" stroke="${INK}" stroke-width="5" stroke-linejoin="round"/>`
       + `<circle cx="131" cy="110" r="5.5" fill="${INK}"/><circle cx="166" cy="110" r="5.5" fill="${INK}"/><ellipse cx="148" cy="120" rx="6" ry="4.5" fill="${INK}"/><path d="M140 129 Q148 136 156 129" fill="none" stroke="${INK}" stroke-width="4" stroke-linecap="round"/>`
       + `<path d="M108 74 L112 46 Q150 32 186 46 L190 74 Q150 62 108 74Z" fill="${BONE}" stroke="${INK}" stroke-width="7" stroke-linejoin="round"/><path d="M107 76 Q150 60 191 76" fill="none" stroke="${INK}" stroke-width="12" stroke-linecap="round"/></g></g>`
-      + `<clipPath id="${id}"><path d="M62 226H238L226 300H74Z"/></clipPath><g clip-path="url(#${id})"><rect x="50" y="220" width="200" height="90" fill="${BONE}"/>${bands(20, 8, 16, 16, 34, -34, INK, 220, 258, 296)}</g>`
-      + `<path d="M62 226H238L226 300H74Z" fill="none" stroke="${INK}" stroke-width="7"/><path d="M54 226H246" stroke="${INK}" stroke-width="14" stroke-linecap="round"/></svg>`;
+      + `<clipPath id="${id}"><path d="M44 226H256L248 300H52Z"/></clipPath><g clip-path="url(#${id})"><rect x="40" y="220" width="220" height="90" fill="${BONE}"/>${bands(-12, 10, 16, 16, 34, -34, INK, 220, 258, 296)}</g>`
+      + `<path d="M44 226H256L248 300H52Z" fill="none" stroke="${INK}" stroke-width="7"/><path d="M38 226H262" stroke="${INK}" stroke-width="14" stroke-linecap="round"/></svg>`;
     const [l, r] = ['left', 'right'].map((c) => el.querySelector('.arm.' + c));
     const pose = (k) => {
       const [a, b] = SEMAPHORE[k];
