@@ -1,13 +1,13 @@
 'use strict';
-// Treat Street's page. The server holds the game; this draws what it sends and builds one
+// Pink City's page. The server holds the game; this draws what it sends and builds one
 // move at a time out of the cards you tap.
 (() => {
-  const R = window.TreatRules;
-  const { svg } = window.TreatArt;
+  const R = window.PinkCityRules;
+  const { svg } = window.PinkCityArt;
   const $ = (s) => document.querySelector(s);
   const app = $('#app');
   const COLOURS = { 'player-hayden': '#8b5cf6', 'player-rachel': '#ec4899' };
-  const LABEL = { collar: 'Collar', steak: 'Steak', duck: 'Duck', ball: 'Ball', slipper: 'Slipper', stick: 'Stick', dog: 'Dancer' };
+  const LABEL = { ruby: 'Ruby', gold: 'Gold', silver: 'Silver', silk: 'Silk', spice: 'Spice', leather: 'Leather', camel: 'Camel' };
 
   function h(tag, attrs, ...kids) {
     const el = document.createElement(tag);
@@ -24,14 +24,14 @@
   const sum = (xs) => xs.reduce((a, b) => a + b, 0);
 
   let S = null; // last state from the server
-  const pick = { market: new Set(), hand: new Set(), dogs: 0 };
-  const clearPick = () => { pick.market.clear(); pick.hand.clear(); pick.dogs = 0; };
+  const pick = { market: new Set(), hand: new Set(), camels: 0 };
+  const clearPick = () => { pick.market.clear(); pick.hand.clear(); pick.camels = 0; };
 
   /* ---------- connection ---------- */
   let ws;
   let backoff = 500;
   function connect() {
-    ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/treats/ws`);
+    ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/pink-city/ws`);
     ws.onopen = () => { backoff = 500; send({ type: 'hello', id: new URLSearchParams(location.search).get('as') }); };
     ws.onmessage = (e) => {
       const m = JSON.parse(e.data);
@@ -76,11 +76,11 @@
   function card(kind, props = {}) {
     const { on, onclick, label } = props;
     return h(onclick ? 'button' : 'div', { class: 'card' + (on ? ' on' : ''), style: `--k:var(--${kind})`, type: onclick ? 'button' : null, onclick, 'aria-label': label, 'aria-pressed': onclick ? String(!!on) : null },
-      h('div', { class: 'face' }, art(kind, kind === R.DOG ? 'dance' : ''), h('div', { class: 'label' }, LABEL[kind])));
+      h('div', { class: 'face' }, art('window', 'window'), art(kind, kind === R.CAMEL ? 'dance' : ''), h('div', { class: 'label' }, LABEL[kind])));
   }
   const chip = (kind, text, i = 0) => h('span', { class: 'chip', style: `--k:var(--${kind});--i:${i}` }, String(text));
   const bonusChip = (size) => h('span', { class: 'chip bonus' }, '×' + size);
-  const rosettes = (n) => h('div', { class: 'ros', 'aria-label': `${n} of ${R.ROSETTES} rosettes` }, [...Array(R.ROSETTES)].map((_, i) => art('rosette', i < n ? '' : 'off')));
+  const garlands = (n) => h('div', { class: 'ros', 'aria-label': `${n} of ${R.GARLANDS} garlands` }, [...Array(R.GARLANDS)].map((_, i) => art('garland', i < n ? '' : 'off')));
 
   function seat(i) {
     const g = S.game;
@@ -91,16 +91,16 @@
     const bonus = known ? sum(p.bonus.map((b) => b.value)) : 0;
     return h('section', { class: 'seat' + (g.phase === 'play' && g.turn === i ? ' turn' : ''), id: mine ? 'me' : 'them', style: `--p:${COLOURS[p.id]}` },
       h('div', { class: 'face-dot' }, p.name[0], !mine && h('span', { class: 'dot' + (themHere() ? ' on' : ''), title: themHere() ? 'Here now' : 'Not here' })),
-      h('div', {}, h('div', { class: 'who' }, mine ? 'You' : p.name), rosettes(p.rosettes)),
+      h('div', {}, h('div', { class: 'who' }, mine ? 'You' : p.name), garlands(p.garlands)),
       h('div', { class: 'facts' },
         !mine && h('span', {}, h('b', {}, String(p.cards)), p.cards === 1 ? 'card' : 'cards'),
-        h('span', {}, h('b', {}, mine ? String(p.dogs) : p.hasDogs ? 'Some' : 'None'), 'dancers'),
-        h('span', {}, h('b', {}, `${goods + bonus}${known ? '' : ' + ?'}`), known ? 'biscuits' : `${p.bonus.length} bonus`)));
+        h('span', {}, h('b', {}, mine ? String(p.camels) : p.hasCamels ? 'Some' : 'None'), 'camels'),
+        h('span', {}, h('b', {}, `${goods + bonus}${known ? '' : ' + ?'}`), known ? 'rupees' : `${p.bonus.length} bonus`)));
   }
 
   function piles() {
     const g = S.game;
-    return h('section', { class: 'piles', 'aria-label': 'Biscuits left to win' },
+    return h('section', { class: 'piles', 'aria-label': 'Rupees left to win' },
       R.KINDS.map((k) => h('div', { class: 'pile', 'data-pile': k, title: `${LABEL[k]}: ${g.piles[k].join(', ') || 'sold out'}` },
         h('div', { class: 'icon' }, art(k)),
         h('div', { class: 'row' }, g.piles[k].length ? g.piles[k].map((v, i) => chip(k, v, i)) : h('span', { class: 'none' }, 'Sold out')))),
@@ -108,11 +108,10 @@
   }
 
   /* ---------- building a move ---------- */
-  const a = (kind) => 'a ' + R.name(kind, 1);
-  const some = (kind, n) => (n === 1 ? a(kind) : `${n} ${R.name(kind, n)}`);
-  function listOf(kinds, dogs = 0) {
+  const some = (kind, n) => `${n} ${R.name(kind, n)}`;
+  function listOf(kinds, camels = 0) {
     const parts = R.KINDS.filter((k) => kinds.includes(k)).map((k) => some(k, R.count(kinds, k)));
-    if (dogs) parts.push(some(R.DOG, dogs));
+    if (camels) parts.push(some(R.CAMEL, camels));
     return parts.length < 2 ? parts.join('') : parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1];
   }
 
@@ -122,39 +121,39 @@
     const me = g.players[g.me];
     const take = [...pick.market].map((i) => g.market[i]);
     const give = [...pick.hand].map((i) => me.hand[i]);
-    if (!take.length && !give.length) return { hint: 'Tap cards in the market to take or swap, or in your hand to sell.' };
-    if (take.includes(R.DOG)) return { action: { type: 'dogs' }, label: take.length === 1 ? 'Take the dancing dog' : take.length === 2 ? 'Take both dancing dogs' : `Take all ${take.length} dancing dogs` };
+    if (!take.length && !give.length) return { hint: 'Tap cards in the bazaar to take or swap, or in your hand to sell.' };
+    if (take.includes(R.CAMEL)) return { action: { type: 'camels' }, label: take.length === 1 ? 'Take the camel' : take.length === 2 ? 'Take both camels' : `Take all ${take.length} camels` };
     if (!take.length) {
-      if (new Set(give).size > 1) return { hint: 'Sell one kind at a time, or pick market cards to swap these for.' };
+      if (new Set(give).size > 1) return { hint: 'Sell one kind at a time, or pick bazaar cards to swap these for.' };
       const action = { type: 'sell', good: give[0], count: give.length };
       const wins = sum(g.piles[give[0]].slice(0, give.length));
       const bonus = give.length >= 3 && g.bonus[Math.min(give.length, 5)] ? ' + bonus' : '';
       return { action, label: `Sell ${give.length === 1 ? 'it' : give.length} for ${wins}${bonus}`, hint: R.problem(me, g.market, action) };
     }
-    if (take.length === 1 && !give.length && !pick.dogs) {
+    if (take.length === 1 && !give.length && !pick.camels) {
       const action = { type: 'take', good: take[0] };
       return { action, label: `Take the ${R.name(take[0], 1)}`, hint: R.problem(me, g.market, action) };
     }
-    const action = { type: 'swap', take, give, dogs: pick.dogs };
+    const action = { type: 'swap', take, give, camels: pick.camels };
     return { action, label: `Swap ${take.length} for ${take.length}`, hint: R.problem(me, g.market, action) };
   }
 
   function tapMarket(i) {
     const { market } = S.game;
-    if (market[i] === R.DOG) {
-      // dogs only ever leave all together, and never with goods
+    if (market[i] === R.CAMEL) {
+      // camels only ever leave all together, and never with goods
       const on = pick.market.has(i);
       clearPick();
-      if (!on) market.forEach((c, j) => c === R.DOG && pick.market.add(j));
+      if (!on) market.forEach((c, j) => c === R.CAMEL && pick.market.add(j));
     } else {
-      for (const j of pick.market) if (market[j] === R.DOG) pick.market.delete(j);
+      for (const j of pick.market) if (market[j] === R.CAMEL) pick.market.delete(j);
       pick.market.has(i) ? pick.market.delete(i) : pick.market.add(i);
-      if (!pick.market.size) pick.dogs = 0;
+      if (!pick.market.size) pick.camels = 0;
     }
     render();
   }
   function tapHand(i) {
-    for (const j of pick.market) if (S.game.market[j] === R.DOG) pick.market.delete(j);
+    for (const j of pick.market) if (S.game.market[j] === R.CAMEL) pick.market.delete(j);
     pick.hand.has(i) ? pick.hand.delete(i) : pick.hand.add(i);
     render();
   }
@@ -165,11 +164,11 @@
     if (g.phase !== 'play') return h('div', { class: 'act' }, h('p', { class: 'now' }, 'Round over.'), h('button', { class: 'btn', type: 'button', onclick: endSheet }, 'See the scores'));
     const mine = g.turn === g.me;
     const p = plan();
-    const swapping = [...pick.market].some((i) => g.market[i] !== R.DOG);
-    const stepper = swapping && me.dogs > 0 && h('div', { class: 'pack' + (pick.dogs ? ' out' : ''), role: 'group', 'aria-label': 'Dancing dogs to give back' },
-      h('button', { class: 'step', type: 'button', 'aria-label': 'One dog fewer', disabled: !pick.dogs, onclick: () => { pick.dogs--; render(); } }, '−'),
-      art('dog'), h('b', {}, String(pick.dogs)),
-      h('button', { class: 'step', type: 'button', 'aria-label': 'One dog more', disabled: pick.dogs >= me.dogs, onclick: () => { pick.dogs++; render(); } }, '+'));
+    const swapping = [...pick.market].some((i) => g.market[i] !== R.CAMEL);
+    const stepper = swapping && me.camels > 0 && h('div', { class: 'pack' + (pick.camels ? ' out' : ''), role: 'group', 'aria-label': 'Camels to give back' },
+      h('button', { class: 'step', type: 'button', 'aria-label': 'One camel fewer', disabled: !pick.camels, onclick: () => { pick.camels--; render(); } }, '−'),
+      art('camel'), h('b', {}, String(pick.camels)),
+      h('button', { class: 'step', type: 'button', 'aria-label': 'One camel more', disabled: pick.camels >= me.camels, onclick: () => { pick.camels++; render(); } }, '+'));
     const ready = mine && p.action && !p.hint;
     const idle = !pick.market.size && !pick.hand.size;
     const text = !mine ? `${themName()}’s turn.${themHere() ? '' : ` ${themName()} isn’t here right now, but the game will keep.`}` : idle ? `Your turn. ${p.hint}` : p.hint;
@@ -184,9 +183,9 @@
     const l = g.last;
     if (!l) return `Round ${g.round}. ${g.starter === g.me ? 'You start' : `${themName()} starts`}.`;
     const who = l.by === g.me ? 'You' : g.players[l.by].name;
-    if (l.type === 'take') return `${who} took ${a(l.good)}.`;
-    if (l.type === 'dogs') return `${who} took ${some(R.DOG, l.count)}.`;
-    if (l.type === 'swap') return `${who} swapped ${listOf(l.give, l.dogs)} for ${listOf(l.take)}.`;
+    if (l.type === 'take') return `${who} took ${some(l.good, 1)}.`;
+    if (l.type === 'camels') return `${who} took ${some(R.CAMEL, l.count)}.`;
+    if (l.type === 'swap') return `${who} swapped ${listOf(l.give, l.camels)} for ${listOf(l.take)}.`;
     const bonus = l.bonus ? (l.bonus.value ? ` plus a bonus of ${l.bonus.value}` : ' plus a bonus') : '';
     return `${who} sold ${some(l.good, l.count)} for ${sum(l.values)}${bonus}.`;
   }
@@ -202,8 +201,8 @@
       app.replaceChildren(h('div', { class: 'table' },
         seat(1 - g.me),
         piles(),
-        h('section', { class: 'stall', 'aria-label': 'The market' },
-          h('div', { class: 'awning', 'aria-hidden': 'true' }, [...Array(11)].map(() => h('i'))),
+        h('section', { class: 'stall', 'aria-label': 'The bazaar' },
+          h('div', { class: 'roof', 'aria-hidden': 'true' }, [...Array(5)].map(() => art('bay'))),
           h('div', { class: 'counter' },
             h('div', { class: 'market' }, g.market.map((k, i) => card(k, { on: pick.market.has(i), onclick: live ? () => tapMarket(i) : null, label: R.name(k, 1) }))),
             h('div', { class: 'deckline' }, h('span', { 'aria-live': 'polite' }, lastMove()), h('span', { class: 'count' }, `${g.deck} in the deck`)))),
@@ -217,11 +216,11 @@
   }
 
   function lobby() {
-    const fan = ['ball', 'steak', 'dog', 'collar', 'duck'];
+    const fan = ['silk', 'gold', 'camel', 'ruby', 'silver'];
     return h('div', { class: 'lobby' },
       h('div', { class: 'fan', 'aria-hidden': 'true' }, fan.map((k, i) => { const c = card(k); c.style.setProperty('--i', i - 2); return c; })),
-      h('h1', {}, 'Treat Street'),
-      h('p', {}, 'Trade treats at the market, sell them for biscuits, and keep the dancing dogs on your side. First to two rosettes wins.'),
+      h('h1', {}, 'Pink City'),
+      h('p', {}, 'Trade jewels, silk and spice at the bazaar, sell them for rupees, and gather the biggest caravan. First to two garlands wins.'),
       h('button', { class: 'btn', type: 'button', onclick: () => send({ type: 'start' }) }, `Start a game with ${themName()}`),
       h('div', { class: 'status' }, h('span', { class: 'dot' + (themHere() ? ' on' : '') }), themHere() ? `${themName()} is here` : `${themName()} isn’t here yet`));
   }
@@ -274,22 +273,22 @@
     const over = g.phase === 'over';
     const won = winner === g.me;
     const title = winner === null ? 'A dead heat' : over ? (won ? 'You win the match!' : `${themName()} wins the match`) : won ? `You win round ${g.round}` : `${themName()} wins round ${g.round}`;
-    const why = reason === 'piles' ? 'Three kinds of treat sold out.' : 'The deck ran out.';
-    const tie = winner === null ? ' Level on everything, so nobody gets a rosette.' : decidedBy === 'bonusTokens' ? ' Level on biscuits, so the most bonuses wins.' : decidedBy === 'goodsTokens' ? ' Level on biscuits and bonuses, so the most treats sold wins.' : '';
+    const why = reason === 'piles' ? 'Three kinds of goods sold out.' : 'The deck ran out.';
+    const tie = winner === null ? ' Level on everything, so nobody gets a garland.' : decidedBy === 'bonusTokens' ? ' Level on rupees, so the most bonuses wins.' : decidedBy === 'goodsTokens' ? ' Level on rupees and bonuses, so the most goods sold wins.' : '';
     const row = (name, cell, cls) => h('tr', { class: cls }, h('th', { scope: 'row' }, name), order.map((i) => h('td', {}, cell(scores[i], g.players[i]))));
     const waiting = g.ready.includes(g.me);
     openSheet('end',
-      h('div', { class: 'party' }, [...Array(over ? 3 : 1)].map(() => art('dog', 'dance'))),
+      h('div', { class: 'party' }, (over ? ['dog', 'camel', 'dog'] : ['camel']).map((x) => art(x, 'dance'))),
       h('h2', {}, title),
       h('p', {}, why + tie),
       h('table', { class: 'scores' },
         h('thead', {}, h('tr', {}, h('th'), order.map((i) => h('th', { scope: 'col' }, i === g.me ? 'You' : themName())))),
         h('tbody', {},
-          row('Treats', (s) => String(s.goods)),
+          row('Goods', (s) => String(s.goods)),
           row('Bonuses', (s, p) => h('span', {}, String(s.bonus), p.bonus.length ? h('small', {}, ` (${p.bonus.map((b) => b.value).join(' + ')})`) : '')),
-          row('Top dog', (s) => h('span', {}, String(s.topDog), h('small', {}, ` (${s.dogs} ${s.dogs === 1 ? 'dancer' : 'dancers'})`))),
-          row('Biscuits', (s) => String(s.total), 'sum'),
-          row('Rosettes', (s, p) => rosettes(p.rosettes)))),
+          row('Caravan', (s) => h('span', {}, String(s.caravan), h('small', {}, ` (${s.camels} ${s.camels === 1 ? 'camel' : 'camels'})`))),
+          row('Rupees', (s) => String(s.total), 'sum'),
+          row('Garlands', (s, p) => garlands(p.garlands)))),
       h('div', { class: 'btns' },
         h('button', { class: 'btn plain', type: 'button', onclick: closeSheet }, 'See the table'),
         over ? h('button', { class: 'btn', type: 'button', onclick: () => send({ type: 'start' }) }, 'New match')
@@ -300,11 +299,11 @@
     const para = (lead, text) => h('p', {}, h('b', {}, lead + ' '), text);
     openSheet('help',
       h('h2', {}, 'How to play'),
-      para('The aim.', 'Finish the round with more biscuits than the other player to earn a rosette. Two rosettes win the match.'),
-      para('Your turn.', 'Do one thing: take from the market, or sell from your hand.'),
-      para('Taking.', 'Take one treat, or swap two or more treats for the same number of your own cards and dancing dogs, or take every dancing dog there. You can’t take and give back the same kind in one swap. Seven treats is the most you can hold; dogs don’t count.'),
-      para('Selling.', 'Sell any number of one kind and collect its biscuits, biggest first. Collars, steaks and ducks sell in twos or more. Selling three, four, or five and up also earns a hidden bonus of 1 to 3, 4 to 6, or 8 to 10.'),
-      para('The end.', 'A round stops when three kinds of treat have no biscuits left, or the deck can’t refill the market. The biggest pack of dancing dogs earns 5 more. If it’s level, most bonuses wins, then most biscuit tokens. Whoever lost starts the next round.'),
+      para('The aim.', 'Finish the round with more rupees than the other player to earn a garland. Two garlands win the match.'),
+      para('Your turn.', 'Do one thing: take from the bazaar, or sell from your hand.'),
+      para('Taking.', 'Take one good, or swap two or more goods for the same number of your own cards and camels, or take every camel there. You can’t take and give back the same kind in one swap. Seven cards is the most you can hold; camels don’t count.'),
+      para('Selling.', 'Sell any number of one kind and collect its rupees, biggest first. Rubies, gold and silver sell in twos or more. Selling three, four, or five and up also earns a hidden bonus of 1 to 3, 4 to 6, or 8 to 10.'),
+      para('The end.', 'A round stops when three kinds of goods have no rupees left, or the deck can’t refill the bazaar. The biggest caravan of camels earns 5 more. If it’s level, most bonuses wins, then most rupee tokens. Whoever lost starts the next round.'),
       h('div', { class: 'btns' },
         S && S.game && S.game.phase !== 'over' && h('button', { class: 'btn plain', type: 'button', onclick: quitSheet }, 'End this game'),
         h('button', { class: 'btn', type: 'button', onclick: closeSheet }, 'Got it')));
@@ -312,7 +311,7 @@
   function quitSheet() {
     openSheet('quit',
       h('h2', {}, 'End this game?'),
-      h('p', {}, 'It ends for both of you, and the rosettes so far are lost.'),
+      h('p', {}, 'It ends for both of you, and the garlands so far are lost.'),
       h('div', { class: 'btns' },
         h('button', { class: 'btn plain', type: 'button', onclick: closeSheet }, 'Keep playing'),
         h('button', { class: 'btn', type: 'button', onclick: () => { send({ type: 'quit' }); closeSheet(); } }, 'End game')));
