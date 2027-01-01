@@ -159,6 +159,7 @@ function syncPieces() {
 // queue the hops a piece makes: forward one tile at a time, straight there when sent to bed
 function queueMoves(events, before) {
   for (const [id, pc] of pieces) {
+    if (isBot(id)) continue; // see placeBots
     let at = before ? (before.players.find((p) => p.id === id) || {}).pos : pc.shown;
     if (at == null) continue;
     for (const e of events) {
@@ -171,6 +172,15 @@ function queueMoves(events, before) {
         at = e.to;
       }
     }
+  }
+}
+// bots play out of sight, so their pieces are just put down where they ended up
+function placeBots() {
+  for (const [id, pc] of pieces) {
+    const at = playerById(id).pos;
+    if (!isBot(id) || pc.shown === at) continue;
+    pc.shown = at;
+    pc.placed = true;
   }
 }
 function layoutPieces(dt) {
@@ -196,7 +206,8 @@ function layoutPieces(dt) {
         return;
       }
       const target = spot(pc.shown, n, list.length, key.endsWith('bed'));
-      pc.mesh.position.lerp(target, Math.min(1, dt * 10));
+      pc.mesh.position.lerp(target, pc.placed ? 1 : Math.min(1, dt * 10));
+      pc.placed = false;
       pc.mesh.scale.setScalar(THREE.MathUtils.lerp(pc.mesh.scale.x, list.length > 2 ? 0.72 : 1, Math.min(1, dt * 10)));
       pc.mesh.position.y = 0;
     });
@@ -518,7 +529,7 @@ function renderHud() {
   const mine = cur.id === V.me;
   const me = meP();
   let msg = '', btns = '';
-  const dice = diceHTML(g.turn.lastRoll);
+  const dice = isBot(cur.id) ? '' : diceHTML(g.turn.lastRoll);
   switch (g.phase) {
     case 'over':
       msg = `<b>${g.winner === V.me ? 'You win! 🎉' : esc(nameOf(g.winner)) + ' wins!'}</b>`;
@@ -572,7 +583,8 @@ function renderHud() {
     }
   }
   if (!me && g.phase !== 'over') msg += ' <small>You’re watching this one.</small>';
-  hud.innerHTML = offersBarHTML() + `<div class="hudrow">${dice}<div class="msg">${msg}</div></div>${btns ? `<div class="btns">${btns}</div>` : ''}${lastLine ? `<div class="last">${lastLine}</div>` : ''}`;
+  if (isBot(cur.id) && ['preRoll', 'postRoll', 'buy'].includes(g.phase)) msg = 'The bots are playing.';
+  hud.innerHTML = offersBarHTML() + `<div class="hudrow">${dice}<div class="msg">${msg}</div></div>${btns ? `<div class="btns">${btns}</div>` : ''}${recap.length ? recapHTML() : lastLine ? `<div class="last">${lastLine}</div>` : ''}`;
 }
 $('hud').addEventListener('click', (e) => {
   if (e.target.closest('[data-new]')) return confirmNew();
@@ -673,10 +685,7 @@ function showSpace(i) {
 }
 function showDrawn(e) {
   const deck = e.deck === 'chance' ? 'Chance' : 'Community Chest';
-  // a bot's card never covers something you have open, and closes by itself
-  if (isBot(e.player) && !pop.hidden && !pop.querySelector('.drawn')) return;
   openPop(`<div class="drawn ${e.deck}"><small>${esc(youOr(e.player))} drew</small><b>${deck}</b><p>${esc(e.text)}</p><span class="tapclose">Tap to close</span></div>`);
-  if (isBot(e.player)) { const card = pop.firstChild; setTimeout(() => { if (pop.firstChild === card) pop.hidden = true; }, 3000); }
 }
 function confirmNew() {
   const g = game();
@@ -719,6 +728,44 @@ function describe(e) {
     case 'tradeCancelled': return 'Trade offer withdrawn';
   }
   return '';
+}
+// What the bots got up to while you weren't looking: what touched you first, then what
+// they bought, built and lost. Cleared when you next roll. The log has every move.
+let recap = [];
+function noteRecap(events) {
+  const botsTurn = prev && isBot(prev.players[prev.current].id);
+  for (const e of events) {
+    if (['started', 'abandoned', 'gameOver'].includes(e.type) || (e.type === 'rolled' && (e.player === V.me || (!meP() && !isBot(e.player))))) recap = [];
+    else if (botsTurn) recap.push(e);
+  }
+}
+function recapHTML() {
+  const out = [];
+  const sites = (list) => listOf(list.map((e) => esc(SPACES[e.space].name)));
+  const isMe = (id) => id === V.me;
+  const paidYou = {}, youPaid = {};
+  for (const e of recap) if (e.type === 'paid') {
+    if (isMe(e.to)) paidYou[e.from] = (paidYou[e.from] || 0) + e.amount;
+    if (isMe(e.from) && e.to) youPaid[e.to] = (youPaid[e.to] || 0) + e.amount;
+  }
+  for (const [id, n] of Object.entries(paidYou)) out.push(`<b>${esc(nameOf(id))} paid you ${money(n)}</b>`);
+  for (const [id, n] of Object.entries(youPaid)) out.push(`<b>You paid ${esc(nameOf(id))} ${money(n)}</b>`);
+  for (const e of recap) if (['bankrupt', 'potWon', 'tradeDone'].includes(e.type)) out.push(describe(e));
+  for (const b of V.bots) {
+    const own = (...types) => recap.filter((e) => e.player === b.id && types.includes(e.type));
+    const bits = [];
+    const got = own('bought', 'auctionWon'), built = own('built'), sold = own('sold', 'soldGroup'), mort = own('mortgaged');
+    if (got.length) bits.push('bought ' + sites(got));
+    if (built.length) {
+      // the last thing built on each site says where it ended up
+      const now = Object.values(Object.fromEntries(built.map((e) => [e.space, e])));
+      bits.push('built on ' + listOf(now.map((e) => `${esc(SPACES[e.space].name)} (${e.buildings === 5 ? 'hotel' : e.buildings + (e.buildings > 1 ? ' houses' : ' house')})`)));
+    }
+    if (sold.length) bits.push('sold buildings');
+    if (mort.length) bits.push('mortgaged ' + sites(mort));
+    if (bits.length) out.push(`${esc(b.name)} ${listOf(bits)}`);
+  }
+  return out.length ? `<div class="recap"><small>While the bots played</small>${out.map((l) => `<p>${l}</p>`).join('')}</div>` : '';
 }
 function renderLog() {
   $('log').innerHTML = log.slice(-40).reverse().map((l) => `<li>${l}</li>`).join('');
@@ -1058,14 +1105,17 @@ function onState(m) {
   if (!m.game) { for (const pc of pieces.values()) scene.remove(pc.mesh); pieces.clear(); }
   syncPieces();
   if (m.events.some((e) => e.type === 'started')) for (const pc of pieces.values()) { pc.path = []; pc.shown = 0; }
-  if (m.events.some((e) => e.type === 'rolled')) rollingUntil = performance.now() + 500;
+  placeBots();
+  noteRecap(m.events);
+  const personRolled = m.events.some((e) => e.type === 'rolled' && !isBot(e.player));
+  if (personRolled) rollingUntil = performance.now() + 500;
   // let the dice tumble before the pieces set off
   const go = () => queueMoves(m.events, prev);
-  if (m.events.some((e) => e.type === 'rolled')) setTimeout(go, 500); else go();
+  if (personRolled) setTimeout(go, 500); else go();
   for (const e of m.events) {
     const line = describe(e);
     if (line) { log.push(line); lastLine = line; }
-    if (e.type === 'card') setTimeout(() => showDrawn(e), 900);
+    if (e.type === 'card' && !isBot(e.player)) setTimeout(() => showDrawn(e), 900);
     if (e.type === 'tradeDeclined' && !((prev && prev.trades) || []).some((t) => t.id === e.id && [t.from, t.to].includes(V.me))) continue; // not your offer
     if (['gameOver', 'bankrupt', 'started', 'abandoned', 'tradeDone', 'tradeDeclined', 'potWon'].includes(e.type) && line) toast(line);
   }
