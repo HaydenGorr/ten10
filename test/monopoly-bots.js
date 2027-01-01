@@ -8,10 +8,11 @@ const { safeAction, pause, drawNames, BOT_NAMES } = require('../lib/monopoly/bot
 const engine = require('../lib/monopoly/engine');
 
 function memStore(seed = 3) {
-  let s = null;
+  let s = null, sent = null;
   return {
+    sent: () => sent,
     current: () => s,
-    start: async (players, o) => (s = engine.createGame({ players, seed, shuffleOrder: false, ...o })),
+    start: async (players, o) => (sent = players, s = engine.createGame({ players, seed, shuffleOrder: false, ...o })),
     act: async (pid, a) => { const r = engine.act(s, pid, a); if (r.ok) s = r.state; return r; },
     clear: async () => { s = null; },
   };
@@ -40,7 +41,7 @@ function table(opts) {
 (async () => {
   // ---- the lobby ----
   {
-    const { join } = table({ brain: safeAction });
+    const { join, store } = table({ brain: safeAction });
     const h = await join('player-hayden');
     const r = await join('player-rachel');
     assert.deepStrictEqual(h.last().seats, ['player-hayden', 'player-rachel'], 'no bots unless asked for');
@@ -62,10 +63,16 @@ function table(opts) {
     r.say({ type: 'seat', id: 'player-rachel', playing: true }); await tick();
     h.say({ type: 'bots', count: 3 }); await tick();
     h.say({ type: 'pick', token: 'bowl' }); await tick();
+    assert.strictEqual(h.last().skill, 1, 'bots play their best unless turned down');
+    h.say({ type: 'skill', skill: 7 }); h.say({ type: 'skill', skill: '0.1' }); await tick();
+    assert.strictEqual(h.last().skill, 1, 'only 0 to 1');
+    h.say({ type: 'skill', skill: 0.4 }); await tick();
+    assert.strictEqual(r.last().skill, 0.4, 'both people see the slider move');
     const shown = h.last().bots.map((b) => b.name);
     h.say({ type: 'start' }); await tick(0);
     const ps = h.last().game.players;
     assert.deepStrictEqual(ps.map((p) => p.kind), ['human', 'human', 'bot', 'bot', 'bot']);
+    assert.deepStrictEqual(store.sent().map((p) => p.skill), [undefined, undefined, 0.4, 0.4, 0.4], 'each bot seat is given the setting');
     assert.strictEqual(ps[0].token, 'bowl');
     assert.strictEqual(new Set(ps.map((p) => p.token)).size, 5, 'five different pieces');
     assert.deepStrictEqual(h.last().bots.map((b) => b.id), ['bot-1', 'bot-2', 'bot-3']);

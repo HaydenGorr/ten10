@@ -332,6 +332,15 @@ button.tchip.on::after { content: '✓'; position: absolute; top: -7px; right: -
 .hud:has(.lobby) { max-height: calc(100% - 24px); overflow-y: auto; }
 .hud .msg small { color: var(--muted); }
 
+.seats .botrow { flex-wrap: wrap; }
+.skill { flex-basis: 100%; display: block; padding-top: 8px; border-top: 1px solid var(--line); }
+.skill span { display: flex; justify-content: space-between; }
+.skill input { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 28px; margin: 0; background: none; cursor: pointer; touch-action: pan-y; }
+.skill input::-webkit-slider-runnable-track { height: 8px; border-radius: 4px; background: linear-gradient(90deg, #8b5cf6, #ec4899) 0 / var(--v) 100% no-repeat, rgba(255,255,255,.18); }
+.skill input::-moz-range-track { height: 8px; border-radius: 4px; background: linear-gradient(90deg, #8b5cf6, #ec4899) 0 / var(--v) 100% no-repeat, rgba(255,255,255,.18); }
+.skill input::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 24px; margin-top: -8px; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgba(0,0,0,.4); }
+.skill input::-moz-range-thumb { width: 24px; height: 24px; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgba(0,0,0,.4); }
+
 /* three to five players: smaller cards, everyone in one row on a phone */
 .player[data-id^="bot-"] .avatar { background-color: #fff; }
 @media not all and (min-width: 900px) and (min-aspect-ratio: 1/1) {

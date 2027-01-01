@@ -512,6 +512,7 @@ function button(label, action, cls = '') {
 function renderHud() {
   const hud = $('hud');
   const g = game();
+  if (!g && sliding) return; // don't swap the slider out from under a finger
   if (!g) { hud.innerHTML = lobbyHTML(); return; }
   const cur = g.players[g.current];
   const mine = cur.id === V.me;
@@ -594,6 +595,25 @@ $('hud').addEventListener('click', (e) => {
 
 /* ---------- lobby ---------- */
 
+// the bot intelligence slider: the label follows the thumb, the server hears on release
+let sliding = false;
+const skillNote = (pct) => (pct === 100 ? 'Always plays their best move' : pct >= 70 ? 'Mostly their best moves, with the odd slip'
+  : pct > 30 ? 'A mix of good and bad ideas' : pct > 0 ? 'Mostly bad ideas' : 'Always picks their worst idea');
+$('hud').addEventListener('input', (e) => {
+  if (!e.target.matches('[data-skill]')) return;
+  sliding = true;
+  const pct = Number(e.target.value);
+  e.target.style.setProperty('--v', pct + '%');
+  e.target.setAttribute('aria-valuetext', `${pct}%, ${skillNote(pct)}`);
+  $('skillpct').textContent = pct + '%';
+  $('skillnote').textContent = skillNote(pct);
+});
+$('hud').addEventListener('change', (e) => {
+  if (!e.target.matches('[data-skill]')) return;
+  sliding = false;
+  send({ type: 'skill', skill: Number(e.target.value) / 100 });
+});
+
 function lobbyHTML() {
   const playing = (id) => V.seats.includes(id);
   const taken = (t) => Object.entries(V.picks).find(([, v]) => v === t);
@@ -610,13 +630,17 @@ function lobbyHTML() {
       <span><b>${esc(p.name)}</b><small>${playing(p.id) ? where : 'Sitting this one out'}</small></span><i class="switch"></i></button>`;
   }).join('');
   const bots = V.bots.filter((b) => playing(b.id));
+  const pct = Math.round(V.skill * 100);
   const canAdd = bots.length < V.bots.length && V.seats.length < V.maxSeats;
   const canDrop = bots.length > 0 && V.seats.length > 2;
   return `<div class="lobby"><h2>New game</h2>
     <div class="seats">${people}
       <div class="rule botrow"><span class="botpics">${bots.length ? bots.map((b) => `<span class="avatar" style="--c:${b.colour};background-image:url('${photos[b.id]}')"></span>`).join('') : '<span class="avatar none">🤖</span>'}</span>
         <span><b>${bots.length ? `${bots.length} bot${bots.length > 1 ? 's' : ''}` : 'No bots'}</b><small>${bots.length ? listOf(bots.map((b) => esc(b.name))) : 'Add up to 3 to play against'}</small></span>
-        <span class="stepper"><button type="button" data-bots="${bots.length - 1}" aria-label="Remove a bot" ${canDrop ? '' : 'disabled'}>−</button><button type="button" data-bots="${bots.length + 1}" aria-label="Add a bot" ${canAdd ? '' : 'disabled'}>+</button></span></div></div>
+        <span class="stepper"><button type="button" data-bots="${bots.length - 1}" aria-label="Remove a bot" ${canDrop ? '' : 'disabled'}>−</button><button type="button" data-bots="${bots.length + 1}" aria-label="Add a bot" ${canAdd ? '' : 'disabled'}>+</button></span>
+        ${bots.length ? `<label class="skill"><span><b>Bot intelligence</b><b id="skillpct">${pct}%</b></span>
+          <input type="range" min="0" max="100" step="5" value="${pct}" data-skill style="--v:${pct}%" aria-valuetext="${pct}%, ${skillNote(pct)}">
+          <small id="skillnote">${skillNote(pct)}</small></label>` : ''}</div></div>
     <p>${playing(V.me) ? 'Pick your piece.' : 'You’re sitting out, so you’ll be watching.'}</p>
     <div class="tokens">${tokens}</div>
     <button type="button" class="rule" role="switch" aria-checked="${!V.rules.limitedBuildings}" data-limit>
