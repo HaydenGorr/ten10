@@ -92,7 +92,8 @@ function drawCorner(ctx, i) {
     icon(ctx, 'paw', 0, -52, 76, { a: '#ffffff', k: INK });
     block(ctx, c.text, -18, 200, 100, 1);
     block(ctx, 'Collect £200', 78, 150, 25, 1);
-  } else {
+  } else if (i === 30) block(ctx, c.text, 66, 190, 38, 1); // the bed itself stands here, see town.js
+  else {
     icon(ctx, ICON_AT[i], 0, -26, 108, { a: '#ffd24a', b: '#ef7fb0', c: '#ffffff', k: INK, line: INK, lw: 4 });
     block(ctx, c.text, 36, i === 20 ? 150 : 190, 36, 2);
   }
