@@ -62,12 +62,14 @@ stage.prepend(renderer.domElement);
 
 const scene = new THREE.Scene();
 scene.environment = createPieceEnvironment(renderer);
-const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 100);
+const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 400);
 const controls = new OrbitControls(camera, renderer.domElement);
-controls.enablePan = false;
+// a free camera: orbit to any angle (underneath too), slide along the table, zoom to the pointer
 controls.enableDamping = true;
-controls.minPolarAngle = 0.15;
-controls.maxPolarAngle = 1.05;
+controls.screenSpacePanning = false;
+controls.zoomToCursor = true;
+controls.minDistance = 0.8;
+controls.maxDistance = 80;
 
 const sun = new THREE.DirectionalLight(0xffffff, 1.6);
 sun.position.set(-4, 10, 6);
@@ -88,7 +90,7 @@ const slab = new THREE.Mesh(
 );
 slab.position.y = -0.11;
 slab.receiveShadow = true;
-const top = new THREE.Mesh(new THREE.PlaneGeometry(BOARD, BOARD), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85 }));
+const top = new THREE.Mesh(new THREE.PlaneGeometry(BOARD, BOARD), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 }));
 top.rotation.x = -Math.PI / 2;
 top.position.y = 0.002;
 top.receiveShadow = true;
@@ -96,7 +98,10 @@ scene.add(slab, top);
 
 const toWorld = ([x, y]) => new THREE.Vector3((x / S - 0.5) * BOARD, 0, (y / S - 0.5) * BOARD);
 
-// fit the whole board in view for any screen shape
+// Fit the whole board in view for any screen shape, but only until the player moves the camera.
+// The stage changes size whenever the action bar does (every turn), so after that leave the view alone.
+let fitted = null; // where fit() last put the camera
+const viewMoved = () => !!fitted && (camera.position.distanceTo(fitted) > 1e-3 || controls.target.length() > 1e-3);
 const corners = [];
 for (const x of [-1, 1]) for (const z of [-1, 1]) corners.push(new THREE.Vector3(x * BOARD / 2 * 1.02, 0, z * BOARD / 2 * 1.02), new THREE.Vector3(x * BOARD / 2, 1.2, z * BOARD / 2));
 function fit() {
@@ -105,6 +110,7 @@ function fit() {
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
+  if (viewMoved()) { renderer.render(scene, camera); return; }
   const tilt = THREE.MathUtils.clamp(0.55 + (camera.aspect - 0.6) * 0.5, 0.42, 0.68);
   const dir = new THREE.Vector3(0, Math.cos(tilt), Math.sin(tilt));
   const fits = (d) => {
@@ -115,9 +121,8 @@ function fit() {
   let lo = 4, hi = 80;
   for (let k = 0; k < 30; k++) { const mid = (lo + hi) / 2; if (fits(mid)) hi = mid; else lo = mid; }
   fits(hi);
-  controls.minDistance = hi * 0.45;
-  controls.maxDistance = hi * 1.3;
   controls.update();
+  fitted = camera.position.clone();
   renderer.render(scene, camera); // resizing wipes the canvas: redraw now, or the board blinks
 }
 new ResizeObserver(fit).observe(stage);
@@ -290,7 +295,7 @@ async function syncOwners() {
 
 const ray = new THREE.Raycaster();
 let down = null;
-renderer.domElement.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; });
+renderer.domElement.addEventListener('pointerdown', (e) => { down = e.isPrimary && e.button === 0 ? [e.clientX, e.clientY] : null; } /* not a pinch or a right-drag */);
 renderer.domElement.addEventListener('pointerup', (e) => {
   if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return;
   const r = renderer.domElement.getBoundingClientRect();
