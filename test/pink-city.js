@@ -200,7 +200,7 @@ const no = (g, who, action, why) => {
   g = ok(g, 'a', { type: 'sell', good: 'leather', count: 3 });
   const a = E.viewFor(g, 'a');
   const b = E.viewFor(g, 'b');
-  assert.deepStrictEqual([a.players[1].hand, a.players[1].cards, a.players[1].camels, a.players[1].hasCamels], [null, 1, null, true]);
+  assert.deepStrictEqual([a.players[1].hand, a.players[1].cards, a.players[1].camels, b.players[0].camels], [null, 1, 4, 2]);
   assert.strictEqual(a.deck, 40);
   assert.ok(a.players[0].bonus[0].value && a.last.bonus.value);
   assert.deepStrictEqual(b.players[0].bonus, [{ size: 3 }]);
