@@ -7,7 +7,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { SPACES, GROUPS } from '/monopoly/board.js';
 import { S, C, BOARD, tilePoint } from '/monopoly/texture.js';
-import { MODELS, bed, boat, question, train } from '/monopoly/models.js';
+import { MODELS, bed, boat, question, train, trainHome } from '/monopoly/models.js';
 import { icon, ICON_AT, INK, mix, dogReady } from '/monopoly/icons.js';
 
 const FONT = "'Bricolage Grotesque', system-ui, sans-serif";
@@ -307,11 +307,11 @@ export async function createTown(renderer) {
   };
   SPACES.forEach((sp, i) => {
     const at = plot(i), turn = -Math.floor(i / 10) * Math.PI / 2;
-    if (sp.kind === 'station') { // shunting up and down its own bit of track
-      train(b, i);
-      const along = new THREE.Vector3(Math.cos(turn), 0, -Math.sin(turn)), home = new THREE.Vector3();
-      const out = new THREE.Vector3(Math.sin(turn), 0, Math.cos(turn)).multiplyScalar(0.1);
-      mover(at.x, 0, at.z, turn, (m, t) => m.position.copy(home.copy(at).add(out)).addScaledVector(along, Math.sin(t * 0.7 + i) * 0.055));
+    if (sp.kind === 'station') { // easing in and out along its own bit of track
+      train(b);
+      const spin = new THREE.Vector3(0, 1, 0), [tx, tz] = trainHome;
+      const home = new THREE.Vector3(tx, 0, tz).applyAxisAngle(spin, turn).add(at), along = new THREE.Vector3(0, 0, 1).applyAxisAngle(spin, turn);
+      mover(home.x, 0, home.z, turn, (m, t) => m.position.copy(home).addScaledVector(along, Math.sin(t * 0.7 + i) * 0.045));
     } else if (sp.kind === 'chance') { // bounces, squashing as it lands, and faces whoever's watching
       question(b);
       mover(at.x, 0, at.z, 0, (m, t, camera) => {

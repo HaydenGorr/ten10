@@ -51,17 +51,48 @@ function cocktail(b, atlas, colour) {
   b.put(ball, '#e8473f', [-0.05, 0.62, 0.1], { scale: [0.045, 0.045, 0.045] });
 }
 
-function burrito(b, atlas, colour) { // stands on the small corner plot, so it's tall and slim
-  plinth(b, colour, 0.17, 0.8);
-  b.put(tube(0.125, 0.1, 0.34, 24), '#d5dde3', [0, 0.22, 0]);
-  for (let n = 0; n < 9; n++) { // the torn edge of the foil
-    const a = (n / 9) * Math.PI * 2;
-    b.put(new THREE.ConeGeometry(0.05, 0.1, 4), n % 2 ? '#eef3f6' : '#c3cdd5', [Math.cos(a) * 0.112, 0.4, Math.sin(a) * 0.112], { rot: [0, -a, 0] });
+// Crumpled paper wrapped round something lying along x. rows: [x, radius, how creased, flatness].
+// Flat-shaded, so every crease catches the light.
+function wrapper(rows, n = 30) {
+  const crease = (r, k) => Math.sin(k * 12.9898 + r * 78.233) * 43758.5453 % 1; // always the same creases
+  const at = (r, k) => {
+    const [x, rad, rough, flat = 1] = rows[r], a = (k / n) * Math.PI * 2, q = rad * (1 + rough * crease(r, k % n));
+    return [x + rough * 0.08 * crease(r + 9, k % n), Math.sin(a) * q * flat, Math.cos(a) * q];
+  };
+  const pos = [], uv = [];
+  for (let r = 0; r < rows.length - 1; r++) for (let k = 0; k < n; k++) {
+    for (const [p, q] of [[r, k], [r + 1, k], [r, k + 1], [r + 1, k], [r + 1, k + 1], [r, k + 1]]) {
+      pos.push(...at(p, q)); uv.push((rows[p][0] - rows[0][0]) / (rows.at(-1)[0] - rows[0][0]), q / n);
+    }
   }
-  b.put(tube(0.118, 0.12, 0.3, 24), '#f3d9a4', [0, 0.5, 0]);
-  for (const [x, y, z, s] of [[0.06, 0.45, 0.102, 0.02], [-0.05, 0.56, 0.108, 0.024], [0.02, 0.6, 0.114, 0.014], [-0.06, 0.47, -0.1, 0.022], [0.05, 0.57, -0.106, 0.02]]) b.put(ball, '#c98f4e', [x, y, z], { scale: [s, s, 0.008] });
-  b.put(ring(0.1, 0.03), '#f3d9a4', [0, 0.65, 0], { rot: [HALF, 0, 0] });
-  for (let n = 0; n < 9; n++) b.put(ball, ['#6fbf4b', '#8a4b2f', '#ffffff', '#e8473f'][n % 4], [Math.cos(n * 2.4) * 0.062, 0.655 + (n % 3) * 0.012, Math.sin(n * 2.4) * 0.062], { scale: [0.036, 0.034, 0.036] });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.computeVertexNormals();
+  return g;
+}
+
+function burrito(b, atlas, colour) { // on its side, half out of its paper
+  plinth(b, colour, 0.19, 0.72);
+  const y = 0.137, R = 0.088, lie = [0, 0, HALF];
+  const paper = atlas.add(240, 240, 1, (c, w, h) => { // checked greaseproof paper
+    c.fillStyle = '#fffdf7'; c.fillRect(0, 0, w, h);
+    c.fillStyle = 'rgba(226,84,62,.42)';
+    for (let n = 0; n < w; n += 30) { c.fillRect(n, 0, 15, h); c.fillRect(0, n, w, 15); }
+  });
+  b.put(new THREE.CapsuleGeometry(R, 0.17, 8, 28), '#f0cf9a', [-0.035, y, 0], { rot: lie });
+  for (const [x, a, s] of [[-0.13, 0.5, 0.017], [-0.085, 1.15, 0.021], [-0.15, 1.7, 0.014], [-0.1, 2.4, 0.019], [-0.07, 0.3, 0.013], [-0.06, 1.9, 0.015]]) b.put(ball, '#cf9a55', [x, y + Math.sin(a) * (R - 0.002), Math.cos(a) * (R - 0.002)], { scale: [s * 1.3, 0.005, s], rot: [HALF - a, 0, 0] }); // toasted spots
+  // the bitten end, with the filling showing
+  b.put(tube(0.066, 0.07, 0.03, 24), '#f7e3bd', [-0.195, y, 0], { rot: lie });
+  for (let n = 0; n < 18; n++) {
+    const a = n * 2.4, r = Math.sqrt(n / 18) * 0.056;
+    b.put(ball, ['#ffffff', '#6fbf4b', '#7a4028', '#e8473f', '#ffe08a'][n % 5], [-0.211, y + Math.sin(a) * r, Math.cos(a) * r], { scale: [0.012, 0.015, 0.017] });
+  }
+  // the paper: an open, ragged collar, creased along the body, then twisted shut
+  b.put(wrapper([[-0.055, R + 0.03, 0.16], [-0.03, R + 0.012, 0.05], [0.01, R + 0.007, 0.03], [0.05, R + 0.008, 0.035], [0.09, R + 0.007, 0.03], [0.13, R + 0.005, 0.04], [0.165, R * 0.86, 0.08], [0.19, R * 0.5, 0.12], [0.205, R * 0.27, 0.1], [0.225, R * 0.5, 0.25, 0.6], [0.245, R * 0.85, 0.3, 0.45]]), '#ffffff', [0, y, 0], { tex: paper });
+  // the same collar seen from inside
+  b.put(wrapper([[-0.03, R + 0.011, 0.05], [-0.055, R + 0.029, 0.16]]), '#efe6d6', [0, y, 0]);
+  b.put(wrapper([[0.245, R * 0.84, 0.3, 0.45], [0.205, R * 0.2, 0.1]]), '#efe6d6', [0, y, 0]);
 }
 
 /* ---------- things round town ---------- */
@@ -172,40 +203,73 @@ function chest(b) {
 
 /* ---------- stations ---------- */
 
-// each on its own line's colour: Stratford, Romford, Ealing Common, Hammersmith
+// The track runs in from the tile towards the park, beside a platform in the line's colour:
+// Stratford, Romford, Ealing Common, Hammersmith.
 const LINE = { 5: '#e0453c', 15: '#7a5bc7', 25: '#2f9b6b', 35: '#ef7fb0' };
+const TRACK_X = -0.15, MID = -0.045, LONG = 0.9; // the track's place on the plot, and its length
 
 function station(b, atlas, colour, i) {
-  b.put(box, '#b9ab92', [0, 0.01, 0.1], { scale: [0.8, 0.02, 0.26] }); // ballast
-  for (let n = 0; n < 10; n++) b.put(box, '#7a5236', [-0.36 + n * 0.08, 0.026, 0.1], { scale: [0.035, 0.014, 0.23] });
-  for (const z of [0.03, 0.17]) b.put(box, STEEL, [0, 0.042, z], { scale: [0.8, 0.02, 0.016] });
-  b.put(box, '#dfe3e6', [0, 0.045, -0.15], { scale: [0.79, 0.09, 0.2] }); // the platform
-  b.put(box, '#ffd24a', [0, 0.092, -0.065], { scale: [0.79, 0.004, 0.016] });
-  for (const x of [-0.33, -0.09]) bar(b, INK, [x, 0.09, -0.17], [x, 0.34, -0.17], 0.012);
-  b.put(box, LINE[i], [-0.21, 0.35, -0.16], { scale: [0.36, 0.025, 0.17] });
-  b.put(box, WOOD, [-0.21, 0.13, -0.18], { scale: [0.2, 0.015, 0.06] }); // a bench to wait on
-  bar(b, INK, [0.3, 0.09, -0.19], [0.3, 0.32, -0.19], 0.01); // and a clock
-  b.put(tube(0.05, 0.05, 0.025, 20), '#ffffff', [0.3, 0.35, -0.19], { rot: [HALF, 0, 0] });
-  for (const s of [1, -1]) b.put(box, INK, [0.3, 0.36, -0.19 + s * 0.014], { scale: [0.007, 0.032, 0.003] });
+  b.put(box, '#9c9184', [TRACK_X, 0.01, MID], { scale: [0.36, 0.02, LONG] }); // ballast
+  for (let n = 0; n < 13; n++) b.put(box, '#6b4a34', [TRACK_X, 0.025, MID - 0.42 + n * 0.07], { scale: [0.3, 0.012, 0.032] });
+  for (const x of [-0.075, 0.075]) b.put(box, STEEL, [TRACK_X + x, 0.04, MID], { scale: [0.014, 0.018, LONG] });
+  for (const x of [0, 0.125]) b.put(box, '#d9dee2', [TRACK_X + x, 0.036, MID], { scale: [0.012, 0.012, LONG] }); // the two live rails
+  const px = 0.215;
+  b.put(box, '#c9ced3', [px, 0.045, MID], { scale: [0.34, 0.09, LONG] }); // the platform
+  b.put(box, '#ffffff', [px - 0.16, 0.092, MID], { scale: [0.018, 0.004, LONG] });
+  b.put(box, '#ffd24a', [px - 0.125, 0.092, MID], { scale: [0.022, 0.004, LONG] });
+  for (const z of [-0.17, 0.17]) bar(b, INK, [px + 0.08, 0.09, MID + z], [px + 0.08, 0.37, MID + z], 0.013);
+  b.put(box, LINE[i], [px + 0.06, 0.38, MID], { scale: [0.2, 0.026, 0.46] }); // a short canopy
+  b.put(box, '#ffffff', [px + 0.06, 0.364, MID], { scale: [0.205, 0.01, 0.465] });
+  b.put(box, WOOD, [px + 0.11, 0.14, MID], { scale: [0.06, 0.016, 0.24] }); // a bench
+  for (const z of [-0.09, 0.09]) b.put(box, INK, [px + 0.11, 0.11, MID + z], { scale: [0.04, 0.05, 0.014] });
+  for (const z of [-0.36, 0.36]) { // name boards
+    bar(b, INK, [px + 0.08, 0.09, MID + z], [px + 0.08, 0.26, MID + z], 0.009);
+    b.put(box, '#ffffff', [px + 0.08, 0.27, MID + z], { scale: [0.014, 0.09, 0.14] });
+    b.put(box, LINE[i], [px + 0.08, 0.27, MID + z], { scale: [0.018, 0.034, 0.141] });
+  }
 }
 
-// two carriages, built round its own middle so town.js can move it
-export function train(b, i) {
-  const c = LINE[i], y = 0.05;
-  for (const s of [-1, 1]) {
-    const x = s * 0.168;
-    b.put(soft, '#f4f7f9', [x, y + 0.155, 0], { scale: [0.315, 0.22, 0.19] });
-    b.put(box, c, [x, y + 0.085, 0], { scale: [0.3, 0.06, 0.196] });
-    b.put(soft, mix(c, '#000000', 0.15), [x, y + 0.262, 0], { scale: [0.29, 0.03, 0.15] });
-    for (const z of [-1, 1]) {
-      for (const u of [-0.095, 0, 0.095]) b.put(box, u ? '#3c5c74' : c, [x + u, y + (u ? 0.18 : 0.15), z * 0.096], { scale: [u ? 0.065 : 0.05, u ? 0.07 : 0.15, 0.004] });
-      for (const u of [-0.09, 0.09]) b.put(tube(0.032, 0.032, 0.02, 14), '#2b3640', [x + u, y + 0.032, z * 0.07], { rot: [HALF, 0, 0] });
+// A Tube train: three carriages with the low, round-shouldered roof that fits the tunnels.
+// Built round its own middle, nose to the park, so town.js can move it.
+const tubeBody = (w, h, len) => {
+  const s = new THREE.Shape(), r = w / 2, side = h * 0.52;
+  s.moveTo(-r * 0.94, 0); s.lineTo(r * 0.94, 0); s.lineTo(r, side);
+  s.bezierCurveTo(r, h * 0.84, r * 0.62, h, 0, h);
+  s.bezierCurveTo(-r * 0.62, h, -r, h * 0.84, -r, side);
+  s.closePath();
+  return new THREE.ExtrudeGeometry(s, { depth: len, bevelEnabled: false, curveSegments: 10 }).translate(0, 0, -len / 2);
+};
+export const trainHome = [TRACK_X, MID];
+export function train(b) {
+  const W = 0.205, H = 0.235, L = 0.25, y = 0.065, red = '#dc2f2a', blue = '#2440a0', glass = '#22323f';
+  for (const k of [-1, 0, 1]) {
+    const z = k * (L + 0.016);
+    b.put(tubeBody(W, H, L), '#eef2f5', [0, y, z]);
+    b.put(box, blue, [0, y + 0.022, z], { scale: [W + 0.002, 0.044, L] });
+    b.put(box, '#b9c3cb', [0, y + H - 0.002, z], { scale: [0.07, 0.008, L * 0.8] }); // vents along the roof
+    b.put(box, '#39444e', [0, y - 0.01, z], { scale: [0.15, 0.026, L * 0.9] });
+    for (const s of [-1, 1]) {
+      const x = s * (W / 2 + 0.0005);
+      for (const u of [-0.058, 0.058]) { // pairs of red doors, each with its window
+        b.put(box, red, [x, y + 0.088, z + u], { scale: [0.006, 0.134, 0.056] });
+        for (const v of [-0.013, 0.013]) b.put(box, glass, [x + s * 0.002, y + 0.112, z + u + v], { scale: [0.005, 0.058, 0.017] });
+      }
+      for (const [u, l] of [[0, 0.046], [-0.105, 0.026], [0.105, 0.026]]) b.put(box, glass, [x, y + 0.107, z + u], { scale: [0.004, 0.05, l] });
+      for (const u of [-0.08, 0.08]) b.put(tube(0.026, 0.026, 0.016, 14), '#2b3640', [s * 0.075, y - 0.012, z + u], { rot: [0, 0, HALF] });
     }
-    b.put(soft, c, [s * 0.318, y + 0.13, 0], { scale: [0.03, 0.15, 0.175] }); // the cab
-    b.put(box, '#3c5c74', [s * 0.327, y + 0.19, 0], { scale: [0.014, 0.06, 0.14] });
-    for (const z of [-0.055, 0.055]) b.put(ball, '#fff6cf', [s * 0.334, y + 0.09, z], { scale: [0.008, 0.016, 0.016] });
   }
-  b.put(box, '#2b3640', [0, y + 0.14, 0], { scale: [0.04, 0.15, 0.13] });
+  for (const k of [-1, 1]) b.put(box, '#2b3640', [0, y + 0.1, k * (L / 2 + 0.008)], { scale: [0.12, 0.15, 0.02] }); // between carriages
+  for (const e of [-1, 1]) { // the same red face at both ends
+    const z = e * (L * 1.5 + 0.016);
+    b.put(tubeBody(W, H, 0.014), red, [0, y, z + e * 0.006]);
+    const f = z + e * 0.0135;
+    b.put(box, blue, [0, y + 0.02, f], { scale: [W * 0.94, 0.036, 0.004] });
+    for (const x of [-0.064, 0.064]) b.put(soft, glass, [x, y + 0.135, f], { scale: [0.05, 0.075, 0.006] });
+    b.put(box, '#eef2f5', [0, y + 0.1, f], { scale: [0.06, 0.15, 0.004] }); // the door in the middle
+    b.put(box, glass, [0, y + 0.135, f + e * 0.001], { scale: [0.042, 0.07, 0.005] });
+    b.put(box, '#ffb648', [0, y + 0.194, f + e * 0.001], { scale: [0.075, 0.018, 0.005] }); // where it's going
+    for (const x of [-0.072, 0.072]) b.put(ball, '#fff6cf', [x, y + 0.063, f], { scale: [0.014, 0.014, 0.006] });
+  }
 }
 
 /* ---------- things that move, and the bed ---------- */
