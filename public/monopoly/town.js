@@ -254,22 +254,62 @@ function dancingDog(img) {
   return mesh;
 }
 
+/* ---------- seeing through to the names ---------- */
+
+const FADED = 0.2; // how solid a row is while it's in the way
+const LINE_UP = 3.3; // how far a row stands from the middle of the board
+
+// Whether a row's buildings lean over their own names, seen from `p`. They stand on the park
+// side of their tiles, so it's the rows across the board that do it. `was` stops it flickering.
+function inTheWay(side, p, was) {
+  const out = [p.z, -p.x, -p.z, p.x][side], above = p.y - 0.5;
+  if (above <= 0) return false; // level with the board or under it, no names to read
+  return (0.6 * (LINE_UP - out)) / above > (was ? 0.29 : 0.34);
+}
+
+// One side of the town. Its meshes share a material so they fade together. Each has a twin that
+// only writes depth, drawn first, so a faded building shows the board and not its own insides.
+function createRow(side, paint) {
+  const material = paint.clone(), meshes = [], twins = [];
+  const depth = new THREE.MeshBasicMaterial({ colorWrite: false, transparent: true, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+  let solid = 1, hiding = false;
+  return {
+    material,
+    add(mesh) {
+      const twin = new THREE.Mesh(mesh.geometry, depth);
+      twin.visible = false; twin.renderOrder = 1; mesh.renderOrder = 2;
+      mesh.add(twin); meshes.push(mesh); twins.push(twin);
+    },
+    get hiding() { return hiding; },
+    update(p, dt) {
+      hiding = inTheWay(side, p, hiding);
+      const to = hiding ? FADED : 1;
+      if (solid === to) return;
+      solid = Math.abs(to - solid) < 0.01 ? to : solid + (to - solid) * (1 - Math.exp(-dt * 9));
+      const faded = solid < 1;
+      if (material.transparent !== faded) { material.transparent = faded; material.needsUpdate = true; }
+      material.opacity = solid;
+      for (const twin of twins) twin.visible = faded;
+    },
+  };
+}
+
 /* ---------- public ---------- */
 
-/** The town, its base and its dog. userData.update(camera, t) every frame; userData.hits are boxes to tap. */
+/** The town, its base and its dog. userData.update(camera, t) every frame; userData.hits() gives the boxes to tap. */
 export async function createTown(renderer) {
   await document.fonts.load(`800 20px 'Bricolage Grotesque'`).catch(() => {});
   const img = await dogReady;
   const town = new THREE.Group();
   const atlas = createAtlas();
-  const b = createBuilder(atlas);
+  const b = createBuilder(atlas), sides = [0, 1, 2, 3].map(() => createBuilder(atlas));
 
   const hits = [];
   for (let i = 1; i < 40; i++) {
     if (i % 10 === 0) continue;
-    const from = b.size();
-    building(b, atlas, i, img);
-    const room = b.size() > from ? b.bounds(from) : new THREE.Box3().setFromCenterAndSize(plot(i).setY(0.35), new THREE.Vector3(0.5, 0.7, 0.5));
+    const own = sides[Math.floor(i / 10)], from = own.size();
+    building(own, atlas, i, img);
+    const room = own.size() > from ? own.bounds(from) : new THREE.Box3().setFromCenterAndSize(plot(i).setY(0.35), new THREE.Vector3(0.5, 0.7, 0.5));
     const size = room.getSize(new THREE.Vector3());
     const hit = new THREE.Mesh(new THREE.BoxGeometry(size.x, size.y, size.z));
     room.getCenter(hit.position);
@@ -295,23 +335,29 @@ export async function createTown(renderer) {
   map.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   const paint = new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: 0.82 });
   town.add(b.build(paint));
+  const rows = sides.map((own, side) => {
+    const row = createRow(side, paint), mesh = own.build(row.material);
+    row.add(mesh); town.add(mesh);
+    return row;
+  });
 
   // the things that move
   b.at(new THREE.Matrix4());
   const movers = [];
-  const mover = (x, y, z, turn, move) => {
-    const mesh = b.build(paint);
+  const mover = (x, y, z, turn, move, row) => {
+    const mesh = b.build(row ? row.material : paint);
+    if (row) row.add(mesh);
     mesh.position.set(x, y, z); mesh.rotation.y = turn;
     town.add(mesh);
     movers.push((camera, t) => move(mesh, t, camera));
   };
   SPACES.forEach((sp, i) => {
-    const at = plot(i), turn = -Math.floor(i / 10) * Math.PI / 2;
+    const row = rows[Math.floor(i / 10)], at = plot(i), turn = -Math.floor(i / 10) * Math.PI / 2;
     if (sp.kind === 'station') { // easing in and out along its own bit of track
       train(b);
       const spin = new THREE.Vector3(0, 1, 0), [tx, tz] = trainHome;
       const home = new THREE.Vector3(tx, 0, tz).applyAxisAngle(spin, turn).add(at), along = new THREE.Vector3(0, 0, 1).applyAxisAngle(spin, turn);
-      mover(home.x, 0, home.z, turn, (m, t) => m.position.copy(home).addScaledVector(along, Math.sin(t * 0.7 + i) * 0.045));
+      mover(home.x, 0, home.z, turn, (m, t) => m.position.copy(home).addScaledVector(along, Math.sin(t * 0.7 + i) * 0.045), row);
     } else if (sp.kind === 'chance') { // bounces, squashing as it lands, and faces whoever's watching
       question(b);
       mover(at.x, 0, at.z, 0, (m, t, camera) => {
@@ -319,7 +365,7 @@ export async function createTown(renderer) {
         m.position.y = up * 0.24;
         m.scale.set(1 + squash, 1 - squash, 1 + squash);
         if (camera) m.rotation.y = Math.atan2(camera.position.x - at.x, camera.position.z - at.z);
-      });
+      }, row);
     }
   });
   boat(b);
@@ -333,6 +379,16 @@ export async function createTown(renderer) {
 
   const dog = img && dancingDog(img);
   if (dog) town.add(dog);
-  town.userData = { hits, update: (camera, t) => { if (dog) dog.userData.update(camera, t, 50); for (const m of movers) m(camera, calm.matches ? 0 : t); } };
+  let last = null;
+  town.userData = {
+    hits: () => hits.filter((h) => !rows[Math.floor(h.userData.space / 10)].hiding), // taps go through a faded row
+    update(camera, t) {
+      const dt = last === null ? Infinity : t - last; // start off already faded
+      last = t;
+      if (dog) dog.userData.update(camera, t, 50);
+      for (const m of movers) m(camera, calm.matches ? 0 : t);
+      for (const row of rows) row.update(camera.position, dt);
+    },
+  };
   return town;
 }
