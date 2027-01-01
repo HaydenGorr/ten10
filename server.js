@@ -9,6 +9,7 @@ const battleships = require('./lib/battleships');
 const gate = require('./lib/gate');
 const monopoly = require('./lib/monopoly/room').createTable();
 const pinkCity = require('./lib/pink-city/room').createTable();
+const pawDeDeux = require('./lib/table').createTable({ rules: require('./lib/paw-de-deux/engine'), name: 'paw_de_deux' });
 
 const PORT = process.env.PORT || 3000;
 const TEST = process.env.DUELLE_TEST === '1';
@@ -397,7 +398,7 @@ gate.install(app); // everything below needs the cookie
 app.get('/api/presence', (_req, res) => {
   res.set('Cache-Control', 'no-store');
   const online = (room) => (room ? room.players.filter((p) => p.ws && !p.bot).map((p) => p.name) : []);
-  res.json({ wordle: online(rooms.get(WORDLE_ROOM)), battleships: online(battleships.rooms.get(BATTLE_ROOM)), monopoly: monopoly.online(), pinkCity: pinkCity.online() });
+  res.json({ wordle: online(rooms.get(WORDLE_ROOM)), battleships: online(battleships.rooms.get(BATTLE_ROOM)), monopoly: monopoly.online(), pinkCity: pinkCity.online(), pawDeDeux: pawDeDeux.online() });
 });
 app.post('/api/rooms', (_req, res) => {
   if (rooms.size >= MAX_ROOMS) return res.status(503).json({ error: 'busy' });
@@ -445,6 +446,7 @@ app.get(/^\/(wordle\/?$|r\/[A-Za-z0-9]{4,8}\/?$)/, sendPage('index.html'));
 app.get(/^\/battleships\/?$/, sendPage('battleships/index.html'));
 app.get(/^\/monopoly\/?$/, sendPage('monopoly/index.html'));
 app.get(/^\/pink-city\/?$/, sendPage('pink-city/index.html'));
+app.get(/^\/paw-de-deux\/?$/, sendPage('paw-de-deux/index.html'));
 app.get(/^\/b\/[A-Za-z0-9]{4,8}\/?$/, sendPage('battleships/index.html'));
 app.use((_req, res) => res.redirect('/'));
 
@@ -455,10 +457,12 @@ const monoWss = new WebSocketServer({ noServer: true, maxPayload: 4096 });
 monopoly.attach(monoWss);
 const pinkCityWss = new WebSocketServer({ noServer: true, maxPayload: 2048 });
 pinkCity.attach(pinkCityWss);
+const pawDeDeuxWss = new WebSocketServer({ noServer: true, maxPayload: 2048 });
+pawDeDeux.attach(pawDeDeuxWss);
 battleships.attach(bsWss, (code) => !rooms.has(code));
 server.on('upgrade', (req, socket, head) => {
   const { pathname } = new URL(req.url, 'http://x');
-  const target = pathname === '/ws' ? wss : pathname === '/bs/ws' ? bsWss : pathname === '/mono/ws' ? monoWss : pathname === '/pink-city/ws' ? pinkCityWss : null;
+  const target = pathname === '/ws' ? wss : pathname === '/bs/ws' ? bsWss : pathname === '/mono/ws' ? monoWss : pathname === '/pink-city/ws' ? pinkCityWss : pathname === '/paw-de-deux/ws' ? pawDeDeuxWss : null;
   if (!target) return socket.destroy();
   const identity = gate.identify(req);
   if (identity === false) {

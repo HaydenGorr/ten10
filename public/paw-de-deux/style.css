@@ -1,17 +1,20 @@
 * { box-sizing: border-box; margin: 0; }
 html, body { height: 100%; overflow: hidden; }
 body { background: #6cae44; color: #0d3b34; font: 600 17px/1.25 "Josefin Sans", sans-serif; }
+button { font: inherit; color: inherit; cursor: pointer; }
+[hidden] { display: none !important; }
 #stage, #stage canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 header { position: fixed; z-index: 2; inset: 0 0 auto; height: 72px; padding: 0 28px; display: flex; align-items: center; justify-content: space-between; }
 header a { color: inherit; text-decoration: none; display: flex; align-items: center; gap: 10px; background: #fff6e4; border-radius: 30px; padding: 5px 18px 5px 5px; }
 header b { width: 40px; height: 40px; border-radius: 50%; background: #0d3b34; color: #fff6e4; display: grid; place-items: center; font-size: 24px; line-height: 1; margin-top: -3px; }
-h1 { font: 400 46px/1 "Grand Hotel", cursive; background: #fff6e4; border-radius: 30px; padding: 1px 20px 5px; }
+#help { width: 48px; height: 48px; border: 0; border-radius: 50%; background: #0d3b34; color: #fff6e4; font-size: 24px; padding-top: 5px; }
+h1 { margin-left: auto; margin-right: 12px; font: 400 46px/1 "Grand Hotel", cursive; background: #fff6e4; border-radius: 30px; padding: 1px 20px 5px; }
 
 main { position: fixed; inset: 72px 0 0; display: grid; padding: 0 36px 28px; column-gap: 24px;
   grid-template: "frame rival" auto "frame next" 1fr "frame mine" auto "say mine" auto / 1fr 372px; }
 #frame { grid-area: frame; margin: -60px 0 12px; } #rival { grid-area: rival; } #mine { grid-area: mine; } #next { grid-area: next; align-self: center; }
-#say { grid-area: say; justify-self: center; background: #0d3b34; color: #fff6e4; border-radius: 30px; padding: 14px 24px 11px; }
-.side { position: relative; display: flex; flex-direction: column; gap: 10px; }
+#say { grid-area: say; justify-self: center; z-index: 1; display: flex; align-items: center; gap: 14px; text-align: center; background: #0d3b34; color: #fff6e4; border-radius: 30px; padding: 14px 24px 11px; }
+.side { position: relative; display: flex; flex-direction: column; gap: 16px; }
 .who { display: flex; align-items: center; gap: 10px; font-size: 20px; background: #fff6e4; border-radius: 24px; padding: 10px 16px 6px; }
 .who i { width: 18px; height: 18px; border-radius: 50%; background: var(--c); margin-top: -4px; }
 .who small { font-size: 16px; font-weight: 400; margin-left: auto; }
@@ -26,14 +29,39 @@ main { position: fixed; inset: 72px 0 0; display: grid; padding: 0 36px 28px; co
 #next { flex-direction: row; align-items: center; gap: 18px; }
 #next .card { flex: 0 0 133px; } #next p { background: #fff6e4; border-radius: 20px; padding: 9px 15px 6px; }
 
+main, .who { pointer-events: none; } .side .cards, #say { pointer-events: auto; }
+.empty .side, .empty #say { visibility: hidden; }
+#say button, .btn { border: 0; border-radius: 30px; background: #ff9d00; color: #0d3b34; font-weight: 700; padding: 11px 20px 8px; }
+.turn .who { box-shadow: 0 0 0 4px var(--c); }
+.who b { font-weight: 700; } .who i.in { box-shadow: 0 0 0 3px #fff6e4, 0 0 0 6px #2fae4e; }
+#mine .card:disabled { cursor: default; color: inherit; }
+
+/* the squares can be reached from the keyboard; taps go to the 3D blanket underneath */
+#squares button { position: fixed; width: 44px; height: 44px; margin: -22px; border: 0; padding: 0; background: none; pointer-events: none; outline-offset: 4px; }
+#squares button:focus-visible { outline: 4px solid #0d3b34; border-radius: 50%; }
+
+.overlay { position: fixed; inset: 0; z-index: 5; display: grid; place-items: center; padding: 20px; overflow: auto; }
+.overlay.low { place-items: center end; padding-right: 32px; pointer-events: none; } .overlay.low .sheet { width: 400px; pointer-events: auto; }
+.sheet { position: relative; width: min(440px, 100%); background: #fff6e4; border-radius: 26px; padding: 30px 30px 50px; text-align: center; overflow: hidden; box-shadow: 0 14px 40px #1d430c80; }
+.sheet::after { content: ""; position: absolute; inset: auto 0 0; height: 22px; background: repeating-linear-gradient(90deg, #d9342ba0 0 11px, transparent 11px 22px), linear-gradient(#d9342ba0 50%, transparent 50%); }
+.sheet h2 { font: 400 44px/1.05 "Grand Hotel", cursive; margin-bottom: 8px; }
+.sheet p { font-weight: 400; margin-bottom: 16px; line-height: 1.4; }
+.sheet.help { text-align: left; } .sheet.help p { margin-bottom: 11px; }
+.score { display: flex; justify-content: center; gap: 30px; margin-bottom: 20px; } .score b { display: block; font-size: 38px; color: var(--c); }
+.btns { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; } .btn { padding: 15px 26px 11px; } .btn.plain { background: #0d3b341c; }
+.here { margin: 16px 0 0 !important; } .here::before { content: ""; display: inline-block; width: 11px; height: 11px; border-radius: 50%; background: #0d3b3455; margin-right: 8px; } .here.on::before { background: #2fae4e; }
+#toast { position: fixed; z-index: 9; left: 50%; top: 84px; transform: translateX(-50%); background: #0d3b34; color: #fff6e4; border-radius: 30px; padding: 13px 22px 10px; }
+
 @media (max-width: 800px) {
   header { height: 56px; padding: 0 16px; } h1 { font-size: 34px; } header b { width: 34px; height: 34px; }
   main { inset: 56px 0 0; padding: 0 14px 18px; column-gap: 12px; row-gap: 8px;
     grid-template: "rival rival" auto "frame frame" 1fr "say say" auto "mine next" auto / 1fr 27%; }
   #frame { margin: 0; }
-  #rival { flex-direction: row; align-items: center; } #rival .who { flex: 1; flex-wrap: wrap; row-gap: 0; width: auto; } #rival .who small { margin: 0; width: 100%; }
+  #rival { flex-direction: row; align-items: center; } #rival .who { flex: 1; flex-wrap: wrap; row-gap: 0; width: auto; } #rival .who small { margin: 0; width: 100%; font-size: 15px; white-space: nowrap; }
   #rival .cards { width: 196px; gap: 10px; }
   #mine .who small { display: none; } .who { font-size: 18px; } #mine .who { align-self: flex-start; }
+  .side { gap: 13px; } .overlay.low { place-items: end center; padding: 14px; } .overlay.low .sheet { width: 100%; }
+  #help { width: 42px; height: 42px; } h1 { margin-right: 8px; }
   .cards { gap: 10px; }
   #next { flex-direction: column; align-items: stretch; align-self: end; gap: 8px; }
   #next .card { flex: none; } #next p { order: -1; font-size: 15px; padding: 8px 10px 5px; border-radius: 14px; }

@@ -20,6 +20,15 @@ A two-player trading card game at `/pink-city`, with the rules of the card game 
 - Two things the published rules leave open: an empty bonus pile pays no bonus, and a round level after every tie-break gives nobody a garland.
 - Locally, `DUELLE_GATE=off npm start`, then `/pink-city/?as=player-hayden` and `/pink-city/?as=player-rachel`.
 
+## Paw de Deux
+
+A two-player duel at `/paw-de-deux` that plays like the board game Onitama, with our own name, art, wording and move cards. Each side has a lead and four dancers on a 5 by 5 picnic blanket. Catch the other lead, or step your own lead onto the other player's plate.
+
+- `public/paw-de-deux/rules.js` holds the sixteen dances and works out legal steps; the page and the server share it. `lib/paw-de-deux/engine.js` plays the moves.
+- The table is `lib/table.js` (`/paw-de-deux/ws`): one standing, saved table that any two-player game can use. See the notes at the top of that file.
+- Saved like Monopoly: Postgres table `paw_de_deux_game`, or `data/paw_de_deux-game.json`. The win count carries over between games until someone ends one early.
+- Locally, `DUELLE_GATE=off npm start`, then `/paw-de-deux/?as=player-hayden` and `/paw-de-deux/?as=player-rachel`.
+
 ## Wordle
 
 A two-player Wordle duel. Each player secretly picks a word for the other, then you race to crack it.
