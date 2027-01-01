@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Paw de Deux</title>
+  <meta name="theme-color" content="#f2b632">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Grand+Hotel&family=Josefin+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/paw-de-deux/style.css">
+  <script type="importmap">
+    { "imports": { "three": "/vendor/three/build/three.module.js", "three/addons/": "/vendor/three/jsm/" } }
+  </script>
+</head>
+<body>
+  <div id="stage" aria-hidden="true"></div>
+  <header><a href="/"><b>‹</b>Games</a><h1>Paw de Deux</h1></header>
+  <main>
+    <div id="frame"></div>
+    <section id="rival" class="side"></section>
+    <section id="next" class="side"></section>
+    <section id="mine" class="side"></section>
+    <p id="say" role="status"></p>
+  </main>
+  <script type="module" src="/paw-de-deux/app.js"></script>
+</body>
+</html>
