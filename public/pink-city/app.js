@@ -70,6 +70,7 @@
     clearTimeout(endTimer);
     if (g && g.phase !== 'play') endTimer = setTimeout(endSheet, moved ? 1100 : 0);
     else if (sheetKind === 'end') closeSheet();
+    if (g && sheetKind === 'prices') priceSheet(); // keep it up to date while it's open
   }
 
   /* ---------- pieces ---------- */
@@ -94,14 +95,14 @@
       h('div', {}, h('div', { class: 'who' }, mine ? 'You' : p.name), garlands(p.garlands)),
       h('div', { class: 'facts' },
         !mine && h('span', {}, h('b', {}, String(p.cards)), p.cards === 1 ? 'card' : 'cards'),
-        h('span', {}, h('b', {}, mine ? String(p.camels) : p.hasCamels ? 'Some' : 'None'), 'camels'),
+        h('span', {}, h('b', {}, String(p.camels)), p.camels === 1 ? 'camel' : 'camels'),
         h('span', {}, h('b', {}, `${goods + bonus}${known ? '' : ' + ?'}`), known ? 'rupees' : `${p.bonus.length} bonus`)));
   }
 
   function piles() {
     const g = S.game;
     return h('section', { class: 'piles', 'aria-label': 'Rupees left to win' },
-      R.KINDS.map((k) => h('div', { class: 'pile', 'data-pile': k, title: `${LABEL[k]}: ${g.piles[k].join(', ') || 'sold out'}` },
+      R.KINDS.map((k) => h('div', { class: 'pile', title: `${LABEL[k]}: ${g.piles[k].join(', ') || 'sold out'}` },
         h('div', { class: 'icon' }, art(k)),
         h('div', { class: 'row' }, g.piles[k].length ? g.piles[k].map((v, i) => chip(k, v, i)) : h('span', { class: 'none' }, 'Sold out')))),
       h('div', { class: 'bonuses' }, 'Bonus left', [3, 4, 5].map((n) => h('span', { class: g.bonus[n] ? '' : 'gone', title: `Sell ${n}${n === 5 ? ' or more' : ''} at once for a hidden bonus` }, bonusChip(n), String(g.bonus[n])))));
@@ -200,12 +201,12 @@
       const live = g.phase === 'play';
       app.replaceChildren(h('div', { class: 'table' },
         seat(1 - g.me),
-        piles(),
         h('section', { class: 'stall', 'aria-label': 'The bazaar' },
           h('div', { class: 'roof', 'aria-hidden': 'true' }, [...Array(5)].map(() => art('bay'))),
           h('div', { class: 'counter' },
             h('div', { class: 'market' }, g.market.map((k, i) => card(k, { on: pick.market.has(i), onclick: live ? () => tapMarket(i) : null, label: R.name(k, 1) }))),
-            h('div', { class: 'deckline' }, h('span', { 'aria-live': 'polite' }, lastMove()), h('span', { class: 'count' }, `${g.deck} in the deck`)))),
+            h('div', { class: 'deckline' }, h('span', { 'aria-live': 'polite' }, lastMove()), h('span', { class: 'count' }, `${g.deck} in the deck`),
+              h('button', { class: 'prices', type: 'button', onclick: priceSheet }, 'Prices')))),
         h('div', { class: 'mine' }, seat(g.me), actionBar()),
         h('section', { class: 'hand' + (me.hand.length > 5 ? ' tight' : ''), 'aria-label': 'Your hand', style: `--n:${Math.max(me.hand.length, 2)}` },
           me.hand.length ? me.hand.map((k, i) => card(k, { on: pick.hand.has(i), onclick: live ? () => tapHand(i) : null, label: R.name(k, 1) })) : h('span', { class: 'empty' }, 'Your hand is empty.'))));
@@ -241,9 +242,9 @@
       el.animate([{ transform: 'none' }, { transform: `translate(${dx}px,${dy}px) scale(${scale})`, opacity: 0.2 }], { ...ease, delay, fill: 'both' }).onfinish = () => el.remove();
     };
     if (l.type === 'sell') {
-      const from = $(`[data-pile="${l.good}"] .row`).getBoundingClientRect();
+      const from = $('.market').getBoundingClientRect();
       const to = $(mine ? '#me .facts' : '#them .facts').getBoundingClientRect();
-      l.values.forEach((v, i) => fly(chip(l.good, v), { left: from.left, top: from.top, width: 32, height: 32 }, to, 1, i * 90));
+      l.values.forEach((v, i) => fly(chip(l.good, v), { left: from.left + from.width / 2 - 16, top: from.top + from.height / 2 - 16, width: 32, height: 32 }, to, 1, i * 90));
       return;
     }
     const now = document.querySelectorAll('.market .card');
@@ -295,6 +296,11 @@
           : h('button', { class: 'btn', type: 'button', disabled: waiting, onclick: () => send({ type: 'act', action: { type: 'next' } }) }, waiting ? `Waiting for ${themName()}` : 'Next round')));
   }
 
+  function priceSheet() {
+    openSheet('prices', h('h2', {}, 'Prices'), h('p', {}, `Rupees left for each good. The next sale takes from the left.${S.game.randomPrices ? ' Prices change every round.' : ''}`), piles(),
+      h('div', { class: 'btns' }, h('button', { class: 'btn', type: 'button', onclick: closeSheet }, 'Close')));
+  }
+
   function helpSheet() {
     const para = (lead, text) => h('p', {}, h('b', {}, lead + ' '), text);
     openSheet('help',
@@ -302,7 +308,7 @@
       para('The aim.', 'Finish the round with more rupees than the other player to earn a garland. Two garlands win the match.'),
       para('Your turn.', 'Do one thing: take from the bazaar, or sell from your hand.'),
       para('Taking.', 'Take one good, or swap two or more goods for the same number of your own cards and camels, or take every camel there. You can’t take and give back the same kind in one swap. Seven cards is the most you can hold; camels don’t count.'),
-      para('Selling.', 'Sell any number of one kind and collect its rupees, biggest first. Rubies, gold and silver sell in twos or more. Selling three, four, or five and up also earns a hidden bonus of 1 to 3, 4 to 6, or 8 to 10.'),
+      para('Selling.', 'Sell any number of one kind and collect its rupees, biggest first. Rubies, gold and silver sell in twos or more. Prices are rolled afresh each round, so check them before you sell. Selling three, four, or five and up also earns a hidden bonus of 1 to 3, 4 to 6, or 8 to 10.'),
       para('The end.', 'A round stops when three kinds of goods have no rupees left, or the deck can’t refill the bazaar. The biggest caravan of camels earns 5 more. If it’s level, most bonuses wins, then most rupee tokens. Whoever lost starts the next round.'),
       h('div', { class: 'btns' },
         S && S.game && S.game.phase !== 'over' && h('button', { class: 'btn plain', type: 'button', onclick: quitSheet }, 'End this game'),

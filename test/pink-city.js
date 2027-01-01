@@ -55,6 +55,35 @@ const no = (g, who, action, why) => {
   assert.strictEqual(starts.size, 2, 'either player can start');
 }
 
+/* ---------- random prices: our house rule, off unless asked for ---------- */
+{
+  const standard = R.KINDS.map((k) => R.GOODS[k].tokens);
+  const values = (g) => R.KINDS.map((k) => g.piles[k]);
+  assert.deepStrictEqual(values(E.createGame({ players: PLAYERS, pick: rng(1) })), standard);
+  const sums = R.KINDS.map(() => 0);
+  const N = 2000;
+  for (let s = 0; s < N; s++) {
+    values(E.createGame({ players: PLAYERS, randomPrices: true, pick: rng(s) })).forEach((pile, k) => {
+      assert.strictEqual(pile.length, standard[k].length);
+      pile.forEach((v, i) => {
+        assert.ok(Number.isInteger(v) && v >= 1 && Math.abs(v - standard[k][i]) <= 2);
+        assert.ok(!i || v <= pile[i - 1], 'best first');
+      });
+      sums[k] += total(pile);
+    });
+  }
+  sums.forEach((x, k) => assert.ok(Math.abs(x / N - total(standard[k])) < 0.4, 'fair on average'));
+  // rolled again for the next round, and never touching the standard list
+  const pick = rng(5);
+  let g = E.createGame({ players: PLAYERS, randomPrices: true, pick });
+  const first = values(g);
+  Object.assign(g, { phase: 'roundOver', result: { winner: 0 } });
+  g = E.act(E.act(g, 'a', { type: 'next' }, pick).state, 'b', { type: 'next' }, pick).state;
+  assert.strictEqual(g.round, 2);
+  assert.notDeepStrictEqual(values(g), first);
+  assert.deepStrictEqual(R.KINDS.map((k) => R.GOODS[k].tokens), standard);
+}
+
 /* ---------- take one good ---------- */
 {
   const market = ['silk', 'camel', 'leather', 'camel', 'gold'];
@@ -200,7 +229,7 @@ const no = (g, who, action, why) => {
   g = ok(g, 'a', { type: 'sell', good: 'leather', count: 3 });
   const a = E.viewFor(g, 'a');
   const b = E.viewFor(g, 'b');
-  assert.deepStrictEqual([a.players[1].hand, a.players[1].cards, a.players[1].camels, a.players[1].hasCamels], [null, 1, null, true]);
+  assert.deepStrictEqual([a.players[1].hand, a.players[1].cards, a.players[1].camels, b.players[0].camels], [null, 1, 4, 2]);
   assert.strictEqual(a.deck, 40);
   assert.ok(a.players[0].bonus[0].value && a.last.bonus.value);
   assert.deepStrictEqual(b.players[0].bonus, [{ size: 3 }]);
@@ -278,6 +307,7 @@ assert.ok(reasons.piles && reasons.deck, 'both endings came up');
     assert.deepStrictEqual(table.online().sort(), ['Hayden', 'Rachel']);
     await h.say({ type: 'start' });
     const g = h.last().game;
+    assert.strictEqual(g.randomPrices, true, 'the table plays with random prices');
     const [mover, waiter] = g.turn === g.me ? [h, r] : [r, h];
     await waiter.say({ type: 'act', action: { type: 'camels' } });
     assert.match(waiter.last().error, /not your turn/);
