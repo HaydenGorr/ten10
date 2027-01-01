@@ -597,8 +597,9 @@ $('hud').addEventListener('click', (e) => {
 
 // the bot intelligence slider: the label follows the thumb, the server hears on release
 let sliding = false;
-const skillNote = (pct) => (pct === 100 ? 'Always plays their best move' : pct >= 70 ? 'Mostly their best moves, with the odd slip'
-  : pct > 30 ? 'A mix of good and bad ideas' : pct > 0 ? 'Mostly bad ideas' : 'Always picks their worst idea');
+// bands from bot-against-bot games: most of the difference in strength is above 50%
+const skillNote = (pct) => (pct === 100 ? 'At their best: always the best move they can find' : pct >= 85 ? 'Hard: the odd slip'
+  : pct >= 65 ? 'Medium: some good moves, some slips' : pct >= 40 ? 'Easy: as many bad ideas as good ones' : 'Hopeless: mostly bad ideas');
 $('hud').addEventListener('input', (e) => {
   if (!e.target.matches('[data-skill]')) return;
   sliding = true;
