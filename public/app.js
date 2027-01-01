@@ -303,6 +303,13 @@
     '<path d="M50 12c-18 0-26 11-26 24s9 22 26 22 26-9 26-22-8-24-26-24z"/><path d="M35 15c-13 1-20 11-20 23 0 7 6 9 10 5 5-6 5-19 10-28zM65 15c13 1 20 11 20 23 0 7-6 9-10 5-5-6-5-19-10-28z" fill="#35102e"/>' +
     '<g fill="#35102e" stroke="none"><circle cx="41" cy="35" r="3.6"/><circle cx="59" cy="35" r="3.6"/><ellipse cx="50" cy="42" rx="4.5" ry="3.4"/></g></g></svg>';
 
+  // a doughnut float in the big pool (the same look as public/doggy-paddle/art.js)
+  const PADDLE_ART = '<svg viewBox="0 0 70 70" width="70" height="70" aria-hidden="true"><rect width="70" height="70" fill="#1cb4d3"/>' +
+    '<path d="M0 20L14 12L26 0M14 12L20 30L0 46M70 14L54 8L46 0M70 50L58 60L60 70M58 60L38 66L20 58L0 66" fill="none" stroke="#d8f8fb" stroke-width="2"/>' +
+    '<g transform="rotate(-8 35 35)"><rect x="11" y="15" width="52" height="52" rx="19" fill="#0b4678" opacity=".3"/><rect x="9" y="9" width="52" height="52" rx="19" fill="#e9a55c"/><rect x="12" y="12" width="46" height="46" rx="16" fill="#ff9cc4"/>' +
+    '<g stroke-width="2" stroke-linecap="round"><path d="M17 27l2-3M30 15l3 1M53 42l1 3M36 55l3-1" stroke="#fff"/><path d="M45 16l2 2M15 42l2 3" stroke="#ffd23f"/><path d="M54 27l1 3M24 54l3 1" stroke="#22b8d6"/></g>' +
+    '<g stroke="#fff" stroke-width="1.5"><rect x="20" y="20" width="14.500" height="14.500" rx="3" fill="#ffc81f"/><rect x="35.500" y="20" width="14.500" height="14.500" rx="3" fill="#1d3f94"/><rect x="20" y="35.500" width="14.500" height="14.500" rx="3" fill="#12804f"/><rect x="35.500" y="35.500" width="14.500" height="14.500" rx="3" fill="#e8432f"/></g></g></svg>';
+
   // a crowned dancing dog on a gingham blanket
   const PAW_ART = '<svg viewBox="0 0 70 70" width="70" height="70" aria-hidden="true"><rect width="70" height="70" fill="#fff6e4"/>' +
     '<path d="M0 0h10v70H0zM20 0h10v70H20zM40 0h10v70H40zM60 0h10v70H60z" fill="#d9342b" opacity=".45"/><path d="M0 0h70v10H0zM0 20h70v10H0zM0 40h70v10H0zM0 60h70v10H0z" fill="#d9342b" opacity=".45"/>' +
@@ -330,11 +337,12 @@
     const bStart = h('a', { class: 'btn primary', href: '/battleships' }, 'Play');
     const mStart = h('a', { class: 'btn primary', href: '/monopoly' }, 'Play');
     const pStart = h('a', { class: 'btn primary', href: '/pink-city' }, 'Play');
+    const dStart = h('a', { class: 'btn primary', href: '/doggy-paddle' }, 'Play');
     const pawStart = h('a', { class: 'btn primary', href: '/paw-de-deux' }, 'Play');
     const nameLabel = h('span', { class: 'who' }, myName);
     const greet = h('h1', {}, `Hi ${myName}`);
     // a little "Rachel is here" line on each game card
-    const here = { wordle: h('div', { class: 'status', style: 'margin:8px 0 0;justify-content:flex-start' }), battleships: h('div', { class: 'status', style: 'margin:8px 0 0;justify-content:flex-start' }), monopoly: h('div', { class: 'status', style: 'margin:8px 0 0;justify-content:flex-start' }), pinkCity: h('div', { class: 'status', style: 'margin:8px 0 0;justify-content:flex-start' }), pawDeDeux: h('div', { class: 'status', style: 'margin:8px 0 0;justify-content:flex-start' }) };
+    const here = { wordle: h('div', { class: 'status', style: 'margin:8px 0 0;justify-content:flex-start' }), battleships: h('div', { class: 'status', style: 'margin:8px 0 0;justify-content:flex-start' }), monopoly: h('div', { class: 'status', style: 'margin:8px 0 0;justify-content:flex-start' }), pinkCity: h('div', { class: 'status', style: 'margin:8px 0 0;justify-content:flex-start' }), doggyPaddle: h('div', { class: 'status', style: 'margin:8px 0 0;justify-content:flex-start' }), pawDeDeux: h('div', { class: 'status', style: 'margin:8px 0 0;justify-content:flex-start' }) };
     const pollPresence = async () => {
       if (!document.body.contains(greet)) return;
       try {
@@ -374,6 +382,11 @@
               h('div', { class: 'art', html: PINK_ART }),
               h('div', {}, h('h2', {}, 'Pink City'), h('p', {}, 'A quick card game from the bazaars of Jaipur. Swap, sell, and gather the biggest caravan.'))),
             h('div', { class: 'game-actions' }, pStart), here.pinkCity),
+          h('section', { class: 'card game' },
+            h('div', { class: 'game-head' },
+              h('div', { class: 'art', html: PADDLE_ART }),
+              h('div', {}, h('h2', {}, 'Doggy Paddle'), h('p', {}, 'Grab matching tiles off the floats and lay the best pool floor. Mind the puddles.'))),
+            h('div', { class: 'game-actions' }, dStart), here.doggyPaddle),
           h('section', { class: 'card game' },
             h('div', { class: 'game-head' },
               h('div', { class: 'art', html: PAW_ART }),
