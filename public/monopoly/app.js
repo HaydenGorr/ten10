@@ -4,6 +4,8 @@ import { SPACES, GROUPS } from '/monopoly/board.js';
 import { createPiece, createPieceEnvironment } from '/monopoly/pieces.js';
 import { S, C, W, BOARD, tileCentre, tileAt, tilePoint, boardTexture } from '/monopoly/texture.js';
 import { createCashPile } from '/monopoly/cashpile.js';
+import { createTown, paintDeck } from '/monopoly/town.js';
+import { icon, ICON_AT, INK, mix, dogReady } from '/monopoly/icons.js';
 
 // The page is a view of the server's game: every change comes back as a fresh state
 // (see lib/monopoly/room.js), and every button sends one engine action.
@@ -12,8 +14,7 @@ const $ = (id) => document.getElementById(id);
 const money = (n) => '£' + Number(n).toLocaleString('en-GB');
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const TOKEN_LABEL = { card: ['💳', 'Blue Light card'], bowl: ['🪴', 'Flower bowl'], pills: ['💊', 'Elvanse'], trainer: ['👟', 'Trainer'] };
-const LIGHT = new Set([2, 6]);
-const colourOf = (sp) => (sp.kind === 'property' ? GROUPS[sp.group].colour : sp.kind === 'station' ? '#2b2840' : '#7c7a8f');
+const colourOf = (sp) => (sp.kind === 'property' ? GROUPS[sp.group].colour : sp.kind === 'station' ? '#566173' : '#8a94a3');
 
 let V = null;         // latest state from the server
 let prev = null;      // the one before, for animating what changed
@@ -62,6 +63,7 @@ stage.prepend(renderer.domElement);
 
 const scene = new THREE.Scene();
 scene.environment = createPieceEnvironment(renderer);
+scene.environmentIntensity = 0.55;
 const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 400);
 const controls = new OrbitControls(camera, renderer.domElement);
 // a free camera: orbit to any angle (underneath too), slide along the table, zoom to the pointer
@@ -71,30 +73,27 @@ controls.zoomToCursor = true;
 controls.minDistance = 0.8;
 controls.maxDistance = 80;
 
-const sun = new THREE.DirectionalLight(0xffffff, 1.6);
-sun.position.set(-4, 10, 6);
+// late afternoon over the park
+const sun = new THREE.DirectionalLight(0xffe9c4, 3);
+sun.position.set(-6, 8, 5);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
-Object.assign(sun.shadow.camera, { left: -6, right: 6, top: 6, bottom: -6 });
-sun.shadow.bias = -0.0005;
+Object.assign(sun.shadow.camera, { left: -7.5, right: 7.5, top: 7.5, bottom: -7.5 });
+sun.shadow.bias = -0.0004;
+sun.shadow.normalBias = 0.02;
 sun.shadow.radius = 4;
-scene.add(sun, new THREE.HemisphereLight(0xffffff, 0x3a3060, 0.6));
+scene.add(sun, new THREE.HemisphereLight(0xdff1ff, 0x9fc07a, 1.1));
 
 const boardCanvas = await boardTexture();
 const tex = new THREE.CanvasTexture(boardCanvas);
 tex.colorSpace = THREE.SRGBColorSpace;
 tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
-const slab = new THREE.Mesh(
-  new THREE.BoxGeometry(BOARD + 0.3, 0.22, BOARD + 0.3),
-  new THREE.MeshStandardMaterial({ color: 0x2a2552, roughness: 0.55, metalness: 0.1 })
-);
-slab.position.y = -0.11;
-slab.receiveShadow = true;
 const top = new THREE.Mesh(new THREE.PlaneGeometry(BOARD, BOARD), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 }));
 top.rotation.x = -Math.PI / 2;
 top.position.y = 0.002;
 top.receiveShadow = true;
-scene.add(slab, top);
+const town = await createTown(renderer);
+scene.add(top, town);
 
 const toWorld = ([x, y]) => new THREE.Vector3((x / S - 0.5) * BOARD, 0, (y / S - 0.5) * BOARD);
 
@@ -107,11 +106,14 @@ for (const x of [-1, 1]) for (const z of [-1, 1]) corners.push(new THREE.Vector3
 function fit() {
   const w = stage.clientWidth, h = stage.clientHeight;
   if (!w || !h) return;
-  renderer.setSize(w, h, false);
+  renderer.setSize(innerWidth, innerHeight, false);
   camera.aspect = w / h;
-  camera.updateProjectionMatrix();
-  if (viewMoved()) { renderer.render(scene, camera); return; }
-  const tilt = THREE.MathUtils.clamp(0.55 + (camera.aspect - 0.6) * 0.5, 0.42, 0.68);
+  camera.clearViewOffset();
+  // the canvas fills the page behind the panels; the view is framed on the free space between them
+  const at = stage.getBoundingClientRect();
+  const frame = () => camera.setViewOffset(w, h, -at.left, -at.top, innerWidth, innerHeight);
+  if (viewMoved()) { frame(); renderer.render(scene, camera); return; }
+  const tilt = THREE.MathUtils.clamp(0.5 + (camera.aspect - 0.6) * 0.4, 0.4, 0.6);
   const dir = new THREE.Vector3(0, Math.cos(tilt), Math.sin(tilt));
   const fits = (d) => {
     camera.position.copy(dir).multiplyScalar(d);
@@ -121,11 +123,13 @@ function fit() {
   let lo = 4, hi = 80;
   for (let k = 0; k < 30; k++) { const mid = (lo + hi) / 2; if (fits(mid)) hi = mid; else lo = mid; }
   fits(hi);
+  frame();
   controls.update();
   fitted = camera.position.clone();
   renderer.render(scene, camera); // resizing wipes the canvas: redraw now, or the board blinks
 }
 new ResizeObserver(fit).observe(stage);
+addEventListener('resize', fit);
 fit();
 
 /* ---------- pieces ---------- */
@@ -223,16 +227,15 @@ function layoutPieces(dt) {
 
 const buildings = new THREE.Group();
 scene.add(buildings);
-const houseMat = new THREE.MeshStandardMaterial({ color: 0x2fae5b, roughness: 0.5 });
-const hotelMat = new THREE.MeshStandardMaterial({ color: 0xe0322f, roughness: 0.5 });
+const houseMat = new THREE.MeshStandardMaterial({ color: 0x2f9b57, roughness: 0.6 });
+const hotelMat = new THREE.MeshStandardMaterial({ color: 0xd8342c, roughness: 0.6 });
 const unit = BOARD / S;
 function houseMesh(mat, wide) {
   const g = new THREE.Group();
   const w = (wide ? 0.34 : 0.15), h = 0.12;
   const box = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.15), mat);
   box.position.y = h / 2;
-  const roof = new THREE.Mesh(new THREE.CylinderGeometry(0, 0.11, 0.09, 4, 1), mat);
-  roof.rotation.y = Math.PI / 4;
+  const roof = new THREE.Mesh(new THREE.CylinderGeometry(0, 0.115, 0.09, 4, 1).rotateY(Math.PI / 4), mat);
   roof.scale.x = wide ? 2.2 : 1;
   roof.position.y = h + 0.045;
   g.add(box, roof);
@@ -265,9 +268,9 @@ function syncBuildings() {
 
 /* ---------- the Free parking pot in the middle ---------- */
 
-// sits in the empty corner of the centre nearest the camera, away from the logo and cards
+// sits on the lawn nearest the camera, clear of the bandstand and the cards
 const cashPile = createCashPile();
-cashPile.position.copy(toWorld([C + 320, S - C - 320]));
+cashPile.position.copy(toWorld([C + 440, S - C - 400]));
 cashPile.rotation.y = Math.PI / 4;
 cashPile.visible = false;
 scene.add(cashPile);
@@ -300,9 +303,9 @@ renderer.domElement.addEventListener('pointerup', (e) => {
   if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return;
   const r = renderer.domElement.getBoundingClientRect();
   ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera);
-  const hit = ray.intersectObject(top)[0];
+  const hit = ray.intersectObjects([top, ...town.userData.hits])[0]; // a tile, or the building behind it
   if (!hit) return;
-  const i = tileAt(hit.uv.x * S, (1 - hit.uv.y) * S);
+  const i = hit.object.userData.space ?? tileAt(hit.uv.x * S, (1 - hit.uv.y) * S);
   if (i >= 0) showSpace(i);
 });
 
@@ -314,6 +317,7 @@ renderer.setAnimationLoop((t) => {
   last = t;
   controls.update();
   layoutPieces(dt);
+  town.userData.update(camera, t / 1000);
   if (cashPile.visible) cashPile.userData.update(camera, t / 1000, dt);
   for (const pc of pieces.values()) pc.mesh.userData.update(camera, t / 1000);
   renderer.render(scene, camera);
@@ -321,34 +325,76 @@ renderer.setAnimationLoop((t) => {
 
 /* ---------- deed cards ---------- */
 
-function deedHTML(i, { actions = false } = {}) {
+// each place's picture, drawn once
+const dogImg = await dogReady;
+const arts = {};
+function artOf(i) {
+  if (arts[i]) return arts[i];
+  const [w, h] = [260, 120], cv = document.createElement('canvas');
+  cv.width = w * 2; cv.height = h * 2;
+  const c = cv.getContext('2d'), g = colourOf(SPACES[i]);
+  c.scale(2, 2);
+  c.fillStyle = mix(g, '#ffffff', 0.62); c.fillRect(0, 0, w, h);
+  c.fillStyle = '#8fc866'; c.beginPath(); c.ellipse(w / 2, h + 34, w * 0.8, 60, 0, 0, 7); c.fill();
+  c.fillStyle = '#fff';
+  for (const [x, y] of [[14, 34], [210, 26]]) { c.beginPath(); c.arc(x, y, 11, 0, 7); c.arc(x + 14, y - 5, 14, 0, 7); c.arc(x + 30, y, 10, 0, 7); c.fill(); }
+  icon(c, ICON_AT[i], w / 2, h / 2 + 7, h * 0.78, { a: g, b: mix(g, '#ffffff', 0.45), c: '#ffffff', k: INK, line: INK, lw: 3.6, dogImg });
+  return (arts[i] = cv.toDataURL());
+}
+const deckArt = {};
+function deckPic(deck) {
+  if (deckArt[deck]) return deckArt[deck];
+  const cv = document.createElement('canvas');
+  cv.width = 640; cv.height = 400;
+  paintDeck(cv.getContext('2d'), 640, 400, deck === 'chance');
+  return (deckArt[deck] = cv.toDataURL());
+}
+
+function deedHTML(i) {
   const sp = SPACES[i];
   const pr = game() && game().props[i];
-  const light = sp.kind === 'property' && LIGHT.has(sp.group);
-  const band = (sub) => `<div class="band${light ? ' light' : ''}"><small>${sub}</small><b>${esc(sp.name)}</b></div>`;
+  const band = () => `<div class="art" style="background-image:url('${artOf(i)}')"></div><div class="band"><b>${esc(sp.name)}</b><span>${money(sp.price)}</span></div>`;
   const row = (a, b, on) => `<div class="row${on ? ' on' : ''}"><span>${a}</span><b>${b}</b></div>`;
-  const foot = `<div class="foot"><span>Mortgage ${money(sp.price / 2)}</span><span>Price ${money(sp.price)}</span></div>`;
+  const foot = `<div class="foot"><span>Mortgage ${money(sp.price / 2)}</span>${sp.kind === 'property' ? `<span>Houses ${money(GROUPS[sp.group].house)}</span>` : ''}</div>`;
   const b = pr ? pr.buildings : 0;
   const stamp = pr && pr.mortgaged ? '<div class="stamp">Mortgaged</div>' : '';
   const owner = pr && pr.owner ? `<div class="ownerdot" style="--c:${colourFor(pr.owner)}" title="${esc(nameOf(pr.owner))}"></div>` : '';
-  const card = (sub, body) => `<div class="deed" data-space="${i}" style="--g:${colourOf(sp)}"><div class="face"><div class="inner">${band(sub)}<div class="body">${body}</div>${foot}</div>${stamp}${owner}</div></div>`;
+  const card = (body) => `<div class="deed" data-space="${i}" style="--g:${colourOf(sp)}"><div class="face"><div class="inner">${band()}<div class="body">${body}</div>${foot}</div>${stamp}${owner}</div></div>`;
   let html;
   if (sp.kind === 'property') {
-    const r = sp.rent, h = GROUPS[sp.group].house;
+    const r = sp.rent;
     const set = pr && pr.owner && SPACES.every((s, k) => s.kind !== 'property' || s.group !== sp.group || game().props[k].owner === pr.owner);
-    html = card('TITLE DEED', `<div class="row lead${pr && pr.owner && !b && !set ? ' on' : ''}"><span>Rent ${money(r[0])}</span></div>
+    html = card(`${row('Rent', money(r[0]), pr && pr.owner && !b && !set)}
       ${row('Whole colour set', money(r[0] * 2), set && !b)}
       ${row('With 1 house', money(r[1]), b === 1)}${row('With 2 houses', money(r[2]), b === 2)}
       ${row('With 3 houses', money(r[3]), b === 3)}${row('With 4 houses', money(r[4]), b === 4)}
-      ${row('With a hotel', money(r[5]), b === 5)}${row('Houses cost', money(h) + ' each')}`);
+      ${row('With a hotel', money(r[5]), b === 5)}`);
   } else if (sp.kind === 'station') {
     const n = pr && pr.owner ? SPACES.filter((s, k) => s.kind === 'station' && game().props[k].owner === pr.owner).length : 0;
-    html = card('STATION', `<div class="icon">🚆</div>` + sp.rent.map((v, k) => row(`${k + 1} station${k ? 's' : ''} owned`, money(v), n === k + 1)).join(''));
+    html = card(sp.rent.map((v, k) => row(`${k + 1} station${k ? 's' : ''} owned`, money(v), n === k + 1)).join(''));
   } else {
-    html = card('UTILITY', `<div class="icon">${sp.icon === 'tv' ? '📺' : '🛵'}</div>
-      <div class="note">One utility owned: rent is 4 × the dice.</div><div class="note">Both owned: 10 × the dice.</div>`);
+    html = card(`<div class="note">One utility owned: rent is 4 × the dice.</div><div class="note">Both owned: 10 × the dice.</div>`);
   }
-  return actions ? `<div class="deedwrap">${html}<div class="deedacts">${deedActions(i)}</div></div>` : html;
+  return html;
+}
+// wide screens: your cards are tucked behind each other, and the one you tap opens out
+let openDeed = null;
+function handHTML(i) {
+  const sp = SPACES[i], pr = game().props[i];
+  const note = pr.mortgaged ? 'Mortgaged' : pr.buildings === 5 ? 'Hotel' : pr.buildings ? `${pr.buildings} house${pr.buildings > 1 ? 's' : ''}` : '';
+  const open = i === openDeed;
+  return `<div class="deedwrap${open ? ' open' : ''}${pr.mortgaged ? ' mort' : ''}">${open ? deedHTML(i) + `<div class="deedacts">${deedActions(i)}</div>`
+    : `<button type="button" class="tucked" data-open="${i}" aria-label="Open ${esc(sp.name)}"><span class="art" style="background-image:url('${artOf(i)}')"></span><b>${esc(sp.name)}</b><span>${note || money(sp.price)}</span></button>`}</div>`;
+}
+$('deedlist').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-open]');
+  if (!b) return;
+  openDeed = Number(b.dataset.open);
+  renderHand();
+});
+function renderHand() {
+  if (!mine.includes(openDeed)) openDeed = mine[mine.length - 1];
+  $('deedlist').innerHTML = mine.length ? mine.map(handHTML).join('') : '<p class="empty">Buy a property and its card lands here.</p>';
 }
 // the build / sell / mortgage buttons for one of your cards, only the ones allowed right now
 function deedActions(i) {
@@ -385,9 +431,11 @@ document.addEventListener('click', (e) => {
 
 let mine = [];
 function renderDeeds() {
-  const g = game();
+  const g = game(), had = mine;
   mine = g ? Object.entries(g.props).filter(([, p]) => p.owner === V.me).map(([i]) => Number(i)).sort((a, b) => a - b) : [];
-  $('deedlist').innerHTML = mine.length ? mine.map((i) => deedHTML(i, { actions: true })).join('') : '<p class="empty">Buy a property and its card lands here.</p>';
+  const fresh = mine.find((i) => !had.includes(i));
+  if (had.length && fresh !== undefined) openDeed = fresh; // show what you just got
+  renderHand();
   $('stubs').innerHTML = mine.map((i) => `<span class="stub"><i style="--g:${colourOf(SPACES[i])}"></i></span>`).join('');
   $('tray').hidden = !mine.length;
   renderStack();
@@ -419,7 +467,7 @@ function layoutStack() {
   const vh = scroller.clientHeight, vw = scroller.clientWidth;
   if (!vh) return;
   const peekFrac = 0.1;
-  const reserve = 70, below = 64; // close button above; the card's buttons below
+  const reserve = 70, below = 88; // close button above; the card's buttons below
   const cw = Math.min(vw - 40, 420, (vh - reserve - below) / (1 + peekFrac * PEEKING) * 5 / 7);
   const ch = cw * 7 / 5, peek = ch * peekFrac;
   const topY = vh - below - ch;
@@ -690,7 +738,7 @@ function showSpace(i) {
 }
 function showDrawn(e) {
   const deck = e.deck === 'chance' ? 'Chance' : 'Community Chest';
-  openPop(`<div class="drawn ${e.deck}"><small>${esc(youOr(e.player))} drew</small><b>${deck}</b><p>${esc(e.text)}</p><span class="tapclose">Tap to close</span></div>`);
+  openPop(`<div class="drawn ${e.deck}"><img src="${deckPic(e.deck)}" alt=""><small>${esc(youOr(e.player))} drew</small><b>${deck}</b><p>${esc(e.text)}</p><span class="tapclose">Tap to close</span></div>`);
 }
 function confirmNew() {
   const g = game();
@@ -813,7 +861,7 @@ function chipHTML(i, { on = false, pick = null, off = false } = {}) {
   return `<${pick ? 'button type="button"' : 'div'} class="tchip${on ? ' on' : ''}${off ? ' off' : ''}${pr.mortgaged ? ' mort' : ''}" ${attrs} style="--g:${colourOf(sp)}" ${off ? `disabled title="${why}"` : ''}>
     <i></i><span>${esc(sp.name)}</span>${tag}</${pick ? 'button' : 'div'}>`;
 }
-const pillHTML = (id, { on = false, pick = null } = {}) => `<${pick ? `button type="button" data-pick="${pick}" data-card="${id}"` : 'div'} class="tchip pill${on ? ' on' : ''}" style="--g:#7c3aed"><i>💊</i><span>Elvanse card</span><small>Get out of bed free</small></${pick ? 'button' : 'div'}>`;
+const pillHTML = (id, { on = false, pick = null } = {}) => `<${pick ? `button type="button" data-pick="${pick}" data-card="${id}"` : 'div'} class="tchip pill${on ? ' on' : ''}" style="--g:#b9a3e6"><i>💊</i><span>Elvanse card</span><small>Get out of bed free</small></${pick ? 'button' : 'div'}>`;
 
 function sideHTML(key, pid) {
   const side = T[key];
