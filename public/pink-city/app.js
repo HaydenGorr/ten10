@@ -297,7 +297,7 @@
   }
 
   function priceSheet() {
-    openSheet('prices', h('h2', {}, 'Prices'), h('p', {}, 'Rupees left for each good. The next sale takes from the left.'), piles(),
+    openSheet('prices', h('h2', {}, 'Prices'), h('p', {}, `Rupees left for each good. The next sale takes from the left.${S.game.randomPrices ? ' Prices change every round.' : ''}`), piles(),
       h('div', { class: 'btns' }, h('button', { class: 'btn', type: 'button', onclick: closeSheet }, 'Close')));
   }
 
@@ -308,7 +308,7 @@
       para('The aim.', 'Finish the round with more rupees than the other player to earn a garland. Two garlands win the match.'),
       para('Your turn.', 'Do one thing: take from the bazaar, or sell from your hand.'),
       para('Taking.', 'Take one good, or swap two or more goods for the same number of your own cards and camels, or take every camel there. You can’t take and give back the same kind in one swap. Seven cards is the most you can hold; camels don’t count.'),
-      para('Selling.', 'Sell any number of one kind and collect its rupees, biggest first. Rubies, gold and silver sell in twos or more. Selling three, four, or five and up also earns a hidden bonus of 1 to 3, 4 to 6, or 8 to 10.'),
+      para('Selling.', 'Sell any number of one kind and collect its rupees, biggest first. Rubies, gold and silver sell in twos or more. Prices are rolled afresh each round, so check them before you sell. Selling three, four, or five and up also earns a hidden bonus of 1 to 3, 4 to 6, or 8 to 10.'),
       para('The end.', 'A round stops when three kinds of goods have no rupees left, or the deck can’t refill the bazaar. The biggest caravan of camels earns 5 more. If it’s level, most bonuses wins, then most rupee tokens. Whoever lost starts the next round.'),
       h('div', { class: 'btns' },
         S && S.game && S.game.phase !== 'over' && h('button', { class: 'btn plain', type: 'button', onclick: quitSheet }, 'End this game'),

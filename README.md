@@ -16,6 +16,7 @@ A two-player trading card game at `/pink-city`, with the rules of the card game 
 - Saved like Monopoly (`lib/monopoly/store.js`): Postgres table `pink_city_game` when `DATABASE_URL` is set, otherwise `data/pink_city-game.json`.
 - The other player's hand and bonus values are never sent to your browser until the round is scored. Camel counts are open to both players.
 - The rupees left for each good are off the table, behind its "Prices" button.
+- House rule: goods values are random each round (`randomPrices`, on in `room.js`). Each token lands within 2 of its standard value, never under 1, and pile lengths stay the same.
 - Two things the published rules leave open: an empty bonus pile pays no bonus, and a round level after every tie-break gives nobody a garland.
 - Locally, `DUELLE_GATE=off npm start`, then `/pink-city/?as=player-hayden` and `/pink-city/?as=player-rachel`.
 
