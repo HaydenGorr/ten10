@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#13112b">
+  <title>Howlkeep</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/siege/style.css">
+  <script type="importmap">
+    { "imports": { "three": "/vendor/three/build/three.module.js", "three/addons/": "/vendor/three/jsm/" } }
+  </script>
+</head>
+<body>
+  <div id="stage"></div>
+  <header class="top">
+    <a class="brand" href="/" aria-label="All games"><span class="mark" aria-hidden="true">‹</span><span>Games</span></a>
+    <span class="title">Howlkeep</span>
+    <button id="swap" class="chip" type="button"></button>
+  </header>
+  <section id="foe" class="who foe"></section>
+  <section id="score" class="score" aria-label="Breaches"></section>
+  <section id="piles" class="piles"></section>
+  <footer id="foot">
+    <div class="bar"><section id="me" class="who me"></section><div id="acts" class="acts"></div></div>
+    <div id="hand" class="hand" aria-label="Your hand"></div>
+  </footer>
+  <script type="module" src="/siege/app.js"></script>
+</body>
+</html>
