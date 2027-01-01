@@ -1,22 +1,22 @@
-// Our own sixteen tunes. Each hole is [sideways, forwards] from the dancer, as its owner sees it.
-// Lopsided tunes come in mirrored pairs, so neither side of the floor is favoured.
-export const TUNES = {
-  foxtrot: { name: 'Foxtrot', holes: [[0, 2], [-1, 0], [1, 0]] },
-  conga: { name: 'Conga', holes: [[0, 1], [0, 2], [0, -1]] },
-  moonwalk: { name: 'Moonwalk', holes: [[-1, 1], [1, 1], [0, -2]] },
-  cancan: { name: 'Can-can', holes: [[0, 2], [-1, -1], [1, -1]] },
-  limbo: { name: 'Limbo', holes: [[0, 1], [-2, -1], [2, -1]] },
-  charleston: { name: 'Charleston', holes: [[-2, 1], [2, 1], [0, -1]] },
-  tango: { name: 'Tango', holes: [[0, 1], [0, 2], [-1, -1]] },
-  rumba: { name: 'Rumba', holes: [[0, 1], [0, 2], [1, -1]] },
-  waltz: { name: 'Waltz', holes: [[-1, 1], [1, 0], [0, -1]] },
-  twostep: { name: 'Two-step', holes: [[1, 1], [-1, 0], [0, -1]] },
-  polka: { name: 'Polka', holes: [[-1, 2], [1, 0], [-1, -1]] },
-  jig: { name: 'Jig', holes: [[1, 2], [-1, 0], [1, -1]] },
-  twist: { name: 'Twist', holes: [[-2, 0], [1, 1], [0, -1]] },
-  shimmy: { name: 'Shimmy', holes: [[2, 0], [-1, 1], [0, -1]] },
-  chacha: { name: 'Cha-cha', holes: [[-1, 0], [-2, 0], [1, 1]] },
-  mambo: { name: 'Mambo', holes: [[1, 0], [2, 0], [-1, 1]] },
+// Our own sixteen dances. Each spot is [sideways, forwards] from the dancer, as its owner sees it.
+// Lopsided dances come in mirrored pairs, so neither side of the floor is favoured.
+export const DANCES = {
+  foxtrot: { name: 'Foxtrot', spots: [[0, 2], [-1, 0], [1, 0]] },
+  conga: { name: 'Conga', spots: [[0, 1], [0, 2], [0, -1]] },
+  moonwalk: { name: 'Moonwalk', spots: [[-1, 1], [1, 1], [0, -2]] },
+  cancan: { name: 'Can-can', spots: [[0, 2], [-1, -1], [1, -1]] },
+  limbo: { name: 'Limbo', spots: [[0, 1], [-2, -1], [2, -1]] },
+  charleston: { name: 'Charleston', spots: [[-2, 1], [2, 1], [0, -1]] },
+  tango: { name: 'Tango', spots: [[0, 1], [0, 2], [-1, -1]] },
+  rumba: { name: 'Rumba', spots: [[0, 1], [0, 2], [1, -1]] },
+  waltz: { name: 'Waltz', spots: [[-1, 1], [1, 0], [0, -1]] },
+  twostep: { name: 'Two-step', spots: [[1, 1], [-1, 0], [0, -1]] },
+  polka: { name: 'Polka', spots: [[-1, 2], [1, 0], [-1, -1]] },
+  jig: { name: 'Jig', spots: [[1, 2], [-1, 0], [1, -1]] },
+  twist: { name: 'Twist', spots: [[-2, 0], [1, 1], [0, -1]] },
+  shimmy: { name: 'Shimmy', spots: [[2, 0], [-1, 1], [0, -1]] },
+  chacha: { name: 'Cha-cha', spots: [[-1, 0], [-2, 0], [1, 1]] },
+  mambo: { name: 'Mambo', spots: [[1, 0], [2, 0], [-1, 1]] },
 };
 
 const G = '#0d3b34', R = '#e2492f', Y = '#f2b632', T = '#1f8a75', W = '#fffaf0';
@@ -29,21 +29,22 @@ const PICS = {
   waltz: `<g stroke="${G}" stroke-width="5" fill="none"><path d="M56 62V16l46-8v46"/><path d="M56 28l46-8"/></g><g stroke="${G}" stroke-width="4"><ellipse cx="46" cy="64" rx="13" ry="10" fill="${T}"/><ellipse cx="92" cy="56" rx="13" ry="10" fill="${R}"/></g>`,
 };
 
-/** rival: turn the holes round, so they show how the tune comes at you. small: no picture. */
+/** rival: turn the spots round, so they show how the dance comes at you. small: no picture. */
 export function cardSVG(id, { rival = false, small = false, lit = false } = {}) {
-  const tune = TUNES[id], top = small ? 50 : 146, H = top + 158, f = rival ? -1 : 1;
-  const punched = new Set(tune.holes.map(([x, y]) => `${x * f},${y * f}`));
+  const dance = DANCES[id], top = small ? 50 : 146, H = top + 172, f = rival ? -1 : 1;
+  const marked = new Set(dance.spots.map(([x, y]) => `${x * f},${y * f}`));
   let dots = '';
   for (let y = 2; y >= -2; y--) for (let x = -2; x <= 2; x++) {
     const cx = 100 + x * 28, cy = top + 75 - y * 28;
     if (!x && !y) dots += `<g fill="${G}" transform="translate(${cx} ${cy}) scale(.8) translate(${-cx} ${-cy})"><ellipse cx="${cx}" cy="${cy + 4}" rx="7.5" ry="6"/><circle cx="${cx - 9}" cy="${cy - 2}" r="3.4"/><circle cx="${cx - 3.4}" cy="${cy - 8}" r="3.4"/><circle cx="${cx + 3.4}" cy="${cy - 8}" r="3.4"/><circle cx="${cx + 9}" cy="${cy - 2}" r="3.4"/></g>`;
-    else if (punched.has(`${x},${y}`)) dots += `<circle cx="${cx}" cy="${cy}" r="12" fill="${lit ? '#ff9d00' : G}"/><path d="M${cx - 10.5} ${cy - 2}a10.5 10.5 0 0 1 21 0" fill="none" stroke="#000" stroke-opacity=".28" stroke-width="3"/>`;
+    else if (marked.has(`${x},${y}`)) dots += `<circle cx="${cx}" cy="${cy}" r="12" fill="${lit ? '#ff9d00' : T}"/>`;
     else dots += `<circle cx="${cx}" cy="${cy}" r="3" fill="#cdb98f"/>`;
   }
-  let feed = '';
-  for (let y = 18; y < H - 8; y += 20) feed += `M8 ${y}h9v9H8zM183 ${y}h9v9h-9z`;
-  const edge = `M12 0H200V${H - 10}a10 10 0 0 1-10 10H10a10 10 0 0 1-10-10V12z`;
-  return `<svg viewBox="0 0 200 ${H}" role="img" aria-label="${tune.name}"><path fill="#fff6e2" fill-rule="evenodd" d="${edge}${feed}"/>
+  let cloth = ''; // a gingham strip along the bottom, like the blanket's hem
+  for (let x = 0; x < 200; x += 20) cloth += `M${x} ${H - 20}h10v20h-10z`;
+  const clip = `hem-${id}-${small}`;
+  return `<svg viewBox="0 0 200 ${H}" role="img" aria-label="${dance.name}"><clipPath id="${clip}"><rect width="200" height="${H}" rx="14"/></clipPath>
+    <g clip-path="url(#${clip})"><path fill="#fff6e4" d="M0 0h200v${H}H0z"/><g fill="#d9342b" fill-opacity=".62"><path d="${cloth}"/><path d="M0 ${H - 20}h200v10H0z"/></g></g>
     ${small ? '' : `<g transform="translate(20 16)">${PICS[id]}</g>`}
-    <text x="100" y="${top - 12}" text-anchor="middle">${tune.name}</text>${dots}</svg>`;
+    <text x="100" y="${top - 12}" text-anchor="middle">${dance.name}</text>${dots}</svg>`;
 }

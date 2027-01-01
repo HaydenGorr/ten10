@@ -2,7 +2,8 @@ import * as THREE from 'three';
 
 const glaze = (color) => new THREE.MeshPhysicalMaterial({ color, roughness: .32, clearcoat: 1, clearcoatRoughness: .12 });
 const white = glaze('#fffdf8'), black = glaze('#1b1a20'), blush = glaze('#ff9aa2');
-export const brass = new THREE.MeshStandardMaterial({ color: '#f3b93f', metalness: .6, roughness: .28 });
+const brass = new THREE.MeshStandardMaterial({ color: '#f3b93f', metalness: .6, roughness: .28 });
+const wood = new THREE.MeshStandardMaterial({ color: '#d9a25e', roughness: .6 });
 const ball = new THREE.SphereGeometry(1, 32, 24);
 
 function frill(r, waves, drop) { // one layer of tutu: a disc that ripples more towards its hem
@@ -16,7 +17,7 @@ function frill(r, waves, drop) { // one layer of tutu: a disc that ripples more 
 }
 const skirts = [[frill(.35, 14, .13), 1], [frill(.3, 12, .06), .5]];
 
-/** A porcelain dog on a brass stand. The lead is taller and wears the crown. */
+/** A porcelain dog on a wooden stand. The lead is taller and wears the crown. */
 export function dancer({ color, lead = false, pose = 1 }) {
   const g = new THREE.Group(), dress = glaze(color), inner = glaze(new THREE.Color(color).lerp(new THREE.Color('#fff'), .6));
   dress.side = inner.side = THREE.DoubleSide;
@@ -31,7 +32,7 @@ export function dancer({ color, lead = false, pose = 1 }) {
     const m = add(new THREE.CapsuleGeometry(r, d.length(), 8, 16), white, A.clone().add(B).multiplyScalar(.5).toArray());
     m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
   };
-  add(new THREE.CylinderGeometry(.33, .36, .07, 48), brass, [0, .035, 0]);
+  add(new THREE.CylinderGeometry(.33, .36, .07, 48), wood, [0, .035, 0]);
   add(new THREE.CylinderGeometry(.29, .29, .03, 48), dress, [0, .08, 0]);
   limb([0, .13, 0], [.02, .38, 0], .06);                                    // standing leg
   limb([-.06 * pose, .4, .02], [-.27 * pose, .27, .1], .055);               // kicking leg
@@ -55,7 +56,7 @@ export function dancer({ color, lead = false, pose = 1 }) {
     c.computeVertexNormals();
     const gold = brass.clone(); gold.side = THREE.DoubleSide; add(c, gold, [0, 1.11, 0]);
     for (let i = 0; i < 5; i++) add(ball, dress, [Math.sin(i * Math.PI * .4) * .152, 1.235, Math.cos(i * Math.PI * .4) * .152], .026);
-    g.scale.setScalar(1.3);
+    g.scale.setScalar(1.2);
   } else for (const s of [-1, 1]) add(new THREE.ConeGeometry(.06, .13, 20), dress, [s * .06, 1.07, .03], null, [0, 0, s * Math.PI / 2]); // bow
   return g;
 }
