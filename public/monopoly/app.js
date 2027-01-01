@@ -303,7 +303,7 @@ renderer.domElement.addEventListener('pointerup', (e) => {
   if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return;
   const r = renderer.domElement.getBoundingClientRect();
   ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera);
-  const hit = ray.intersectObjects([top, ...town.userData.hits])[0]; // a tile, or the building behind it
+  const hit = ray.intersectObjects([top, ...town.userData.hits()])[0]; // a tile, or the building behind it
   if (!hit) return;
   const i = hit.object.userData.space ?? tileAt(hit.uv.x * S, (1 - hit.uv.y) * S);
   if (i >= 0) showSpace(i);
