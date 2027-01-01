@@ -105,6 +105,7 @@ function drawLido(g, live) {
   const groups = R.KINDS.map((k) => [k, R.count(g, R.LOOSE, k)]).filter(([, n]) => n);
   put($('.loose'), groups.map(([k, n]) => `<div class="raft" data-raft="${k}">${tileButton(R.LOOSE, k, live).repeat(n)}</div>`).join('') + (g.duck ? `<div class="raft waiting">${DUCK}</div>` : ''));
   $('.lido').classList.toggle('crowded', groups.length > 3 || g.loose.length > 6);
+  $('.lido').classList.toggle('packed', g.loose.length > 9);
 }
 
 function drawSeat(g, i, live) {
