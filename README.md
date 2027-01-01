@@ -8,6 +8,16 @@ A private games site for exactly two people, Hayden and Rachel.
 
 Game logic: Wordle is in `server.js` and `lib/game.js`; Battleships in `lib/battleships.js`, page in `public/battleships/`. Each game has its own websocket path (`/ws` for Wordle, `/bs/ws` for Battleships) on the same server.
 
+## Treat Street
+
+A two-player trading card game at `/treats`, with the rules of the card game Jaipur and our own names, art and wording. Two players trade treats at a five-card market, sell sets for biscuits, and the first to two rosettes wins the match.
+
+- `public/treats/rules.js` holds the card and token counts and decides whether a move is legal; the page and the server share it. `lib/treats/engine.js` plays the moves and scores rounds, `lib/treats/room.js` is the table (`/treats/ws`).
+- Saved like Monopoly (`lib/monopoly/store.js`): Postgres table `treats_game` when `DATABASE_URL` is set, otherwise `data/treats-game.json`.
+- The other player's hand, pack size and bonus values are never sent to your browser until the round is scored.
+- Two things the published rules leave open: an empty bonus pile pays no bonus, and a round level after every tie-break gives nobody a rosette.
+- Locally, `DUELLE_GATE=off npm start`, then `/treats/?as=player-hayden` and `/treats/?as=player-rachel`.
+
 ## Wordle
 
 A two-player Wordle duel. Each player secretly picks a word for the other, then you race to crack it.

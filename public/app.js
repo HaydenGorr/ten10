@@ -295,6 +295,14 @@
         (miss ? `<circle cx="${x + 7}" cy="${y + 7}" r="1.8" fill="#cfe6fa"/>` : '');
     }).join('') + '</svg>';
 
+  // the dancing dog on his market card (the same drawing as public/treats/art.js)
+  const TREATS_ART = '<svg viewBox="0 0 70 70" width="70" height="70" aria-hidden="true"><rect width="70" height="70" fill="#9b78f5"/><circle cx="35" cy="40" r="25" fill="#fff" opacity=".4"/>' +
+    '<g transform="translate(7 14) scale(.56)" fill="#fff" stroke="#1d1a33" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">' +
+    '<path d="M71 72c8 1 13-2 15-9M35 62c-9-1-15-7-17-15M66 62c9-1 15-7 17-15" fill="none"/><path d="M38 84l-3 10h10l2-8M60 84l3 10H53l-2-8M33 54c-5 12-6 24 1 31 7 6 26 6 33 0 7-7 6-19 1-31z"/>' +
+    '<path d="M50 12c-18 0-26 11-26 24s9 22 26 22 26-9 26-22-8-24-26-24z"/><path d="M35 15c-13 1-20 11-20 23 0 7 6 9 10 5 5-6 5-19 10-28zM65 15c13 1 20 11 20 23 0 7-6 9-10 5-5-6-5-19-10-28z" fill="#1d1a33"/>' +
+    '<g fill="#1d1a33" stroke="none"><circle cx="41" cy="35" r="3.6"/><circle cx="59" cy="35" r="3.6"/><ellipse cx="50" cy="42" rx="4.5" ry="3.4"/></g></g>' +
+    '<g stroke="#1d1a33" stroke-width="1.6">' + [0, 1, 2, 3, 4].map((i) => `<path d="M${i * 14} -2h14v11a7 6 0 0 1-14 0z" fill="${i % 2 ? '#fff6e6' : '#ec4899'}"/>`).join('') + '</g></svg>';
+
   async function home() {
     document.title = 'Dancing Dog';
     await ensureWho();
@@ -312,10 +320,11 @@
     const wBot = h('button', { class: 'btn', onclick: () => start(wBot, '/api/rooms?bot=1', '/r/') }, '🤖 Play the bot');
     const bStart = h('a', { class: 'btn primary', href: '/battleships' }, 'Play');
     const mStart = h('a', { class: 'btn primary', href: '/monopoly' }, 'Play');
+    const tStart = h('a', { class: 'btn primary', href: '/treats' }, 'Play');
     const nameLabel = h('span', { class: 'who' }, myName);
     const greet = h('h1', {}, `Hi ${myName}`);
     // a little "Rachel is here" line on each game card
-    const here = { wordle: h('div', { class: 'status', style: 'margin:8px 0 0;justify-content:flex-start' }), battleships: h('div', { class: 'status', style: 'margin:8px 0 0;justify-content:flex-start' }), monopoly: h('div', { class: 'status', style: 'margin:8px 0 0;justify-content:flex-start' }) };
+    const here = { wordle: h('div', { class: 'status', style: 'margin:8px 0 0;justify-content:flex-start' }), battleships: h('div', { class: 'status', style: 'margin:8px 0 0;justify-content:flex-start' }), monopoly: h('div', { class: 'status', style: 'margin:8px 0 0;justify-content:flex-start' }), treats: h('div', { class: 'status', style: 'margin:8px 0 0;justify-content:flex-start' }) };
     const pollPresence = async () => {
       if (!document.body.contains(greet)) return;
       try {
@@ -349,7 +358,12 @@
             h('div', { class: 'game-head' },
               h('div', { class: 'art', html: MONO_ART }),
               h('div', {}, h('h2', {}, 'Monopoly'), h('p', {}, 'The Hayden and Rachel edition. Buy up London, build, and bankrupt each other.'))),
-            h('div', { class: 'game-actions' }, mStart), here.monopoly)
+            h('div', { class: 'game-actions' }, mStart), here.monopoly),
+          h('section', { class: 'card game' },
+            h('div', { class: 'game-head' },
+              h('div', { class: 'art', html: TREATS_ART }),
+              h('div', {}, h('h2', {}, 'Treat Street'), h('p', {}, 'A quick card game of trading treats. Swap, sell, and win over the dancing dogs.'))),
+            h('div', { class: 'game-actions' }, tStart), here.treats)
         )
       )
     );

@@ -1,0 +1,297 @@
+'use strict';
+// Treat Street: every rule of play, then a few hundred random matches, then the live table.
+const assert = require('assert');
+const { EventEmitter } = require('events');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const E = require('../lib/treats/engine');
+const R = E.rules;
+const { createTable } = require('../lib/treats/room');
+const { open } = require('../lib/monopoly/store');
+
+const PLAYERS = [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }];
+const total = (xs) => xs.reduce((x, y) => x + y, 0);
+function rng(seed) { // mulberry32
+  return (n) => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) % n;
+  };
+}
+// a game with player A to move and whatever else the test sets
+function setup(a = {}, b = {}, rest = {}) {
+  const g = E.createGame({ players: PLAYERS, pick: rng(1) });
+  Object.assign(g.players[0], { hand: [], dogs: 0 }, a);
+  Object.assign(g.players[1], { hand: [], dogs: 0 }, b);
+  return Object.assign(g, { turn: 0, starter: 0 }, rest);
+}
+const ok = (g, who, action) => { const r = E.act(g, who, action); assert.ok(r.ok, r.error); return r.state; };
+const no = (g, who, action, why) => {
+  const before = JSON.stringify(g);
+  const r = E.act(g, who, action);
+  assert.ok(!r.ok, 'should be refused: ' + JSON.stringify(action));
+  if (why) assert.match(r.error, why);
+  assert.strictEqual(JSON.stringify(g), before);
+};
+
+/* ---------- components and setup ---------- */
+{
+  assert.strictEqual(total(R.KINDS.map((k) => R.GOODS[k].cards)) + R.DOGS, 55);
+  assert.strictEqual(total(R.KINDS.map((k) => R.GOODS[k].tokens.length)), 38);
+  assert.strictEqual(total(Object.values(R.BONUS).map((b) => b.length)), 18);
+  for (let s = 0; s < 50; s++) {
+    const g = E.createGame({ players: PLAYERS, pick: rng(s) });
+    assert.strictEqual(g.deck.length, 55 - 3 - 10 - 2);
+    assert.strictEqual(g.market.length, 5);
+    assert.deepStrictEqual(g.market.slice(0, 3), ['dog', 'dog', 'dog']);
+    for (const p of g.players) {
+      assert.strictEqual(p.hand.length + p.dogs, 5);
+      assert.ok(!p.hand.includes('dog'), 'dealt dogs go straight to the pack');
+    }
+  }
+  const starts = new Set([...Array(20)].map((_, s) => E.createGame({ players: PLAYERS, pick: rng(s) }).turn));
+  assert.strictEqual(starts.size, 2, 'either player can start');
+}
+
+/* ---------- take one good ---------- */
+{
+  const market = ['ball', 'dog', 'stick', 'dog', 'steak'];
+  let g = setup({ hand: ['duck'] }, {}, { market, deck: ['collar', 'stick'] });
+  let n = ok(g, 'a', { type: 'take', good: 'stick' });
+  assert.deepStrictEqual(n.players[0].hand, ['duck', 'stick']);
+  assert.deepStrictEqual(n.market, ['ball', 'dog', 'collar', 'dog', 'steak'], 'refilled in place from the top of the deck');
+  assert.strictEqual(n.turn, 1);
+  no(n, 'a', { type: 'take', good: 'ball' }, /not your turn/);
+  no(g, 'a', { type: 'take', good: 'dog' });
+  no(g, 'a', { type: 'take', good: 'collar' });
+  g = setup({ hand: Array(7).fill('stick'), dogs: 4 }, {}, { market });
+  no(g, 'a', { type: 'take', good: 'ball' }, /hand is full/);
+  g = setup({ hand: Array(6).fill('stick'), dogs: 9 }, {}, { market });
+  ok(g, 'a', { type: 'take', good: 'ball' }); // dogs don't count towards the seven
+}
+
+/* ---------- take the dogs ---------- */
+{
+  let g = setup({ hand: Array(7).fill('stick'), dogs: 1 }, {}, { market: ['dog', 'ball', 'dog', 'dog', 'steak'], deck: ['dog', 'duck', 'stick', 'ball'] });
+  const n = ok(g, 'a', { type: 'dogs' });
+  assert.strictEqual(n.players[0].dogs, 4, 'all of them, even with a full hand');
+  assert.deepStrictEqual(n.market, ['dog', 'ball', 'duck', 'stick', 'steak']);
+  g = setup({}, {}, { market: ['ball', 'ball', 'stick', 'stick', 'steak'] });
+  no(g, 'a', { type: 'dogs' }, /no dancing dogs/);
+}
+
+/* ---------- swap ---------- */
+{
+  const market = ['collar', 'dog', 'steak', 'ball', 'collar'];
+  const g = setup({ hand: ['stick', 'stick', 'ball', 'slipper', 'slipper', 'slipper'], dogs: 2 }, {}, { market });
+  let n = ok(g, 'a', { type: 'swap', take: ['collar', 'steak', 'collar'], give: ['stick', 'stick'], dogs: 1 });
+  assert.deepStrictEqual(n.players[0].hand, ['collar', 'collar', 'steak', 'ball', 'slipper', 'slipper', 'slipper']);
+  assert.strictEqual(n.players[0].dogs, 1);
+  assert.deepStrictEqual([...n.market].sort(), ['ball', 'dog', 'dog', 'stick', 'stick']);
+  assert.strictEqual(n.deck.length, g.deck.length, 'a swap never touches the deck');
+  const swap = (take, give, dogs = 0) => ({ type: 'swap', take, give, dogs });
+  no(g, 'a', swap(['collar'], ['stick']), /two cards or more/);
+  no(g, 'a', swap(['collar', 'ball'], ['ball', 'stick']), /same swap/);
+  no(g, 'a', swap(['collar', 'steak'], ['stick']), /1 more/);
+  no(g, 'a', swap(['collar', 'steak'], ['stick', 'stick'], 1), /too many/);
+  no(g, 'a', swap(['collar', 'steak'], [], 2), /more than 7/); // six in hand plus two
+  no(g, 'a', swap(['collar', 'steak', 'collar'], [], 3)); // only two dogs
+  no(g, 'a', swap(['collar', 'dog'], ['stick', 'stick']));
+  no(g, 'a', swap(['collar', 'collar', 'collar'], ['stick', 'stick', 'slipper']));
+  no(g, 'a', swap(['collar', 'steak'], ['stick', 'stick'], -0.5));
+  no(g, 'a', { type: 'swap', take: 'collar', give: null });
+  const full = setup({ hand: Array(7).fill('stick') }, {}, { market });
+  ok(full, 'a', swap(['collar', 'collar'], ['stick', 'stick'])); // fine with a full hand
+  ok(setup({ hand: Array(5).fill('stick'), dogs: 2 }, {}, { market }), 'a', swap(['collar', 'collar'], [], 2)); // dogs only, up to seven
+}
+
+/* ---------- sell ---------- */
+{
+  let g = setup({ hand: ['collar', 'collar', 'steak', 'stick', 'stick', 'stick', 'stick'] });
+  let n = ok(g, 'a', { type: 'sell', good: 'collar', count: 2 });
+  assert.deepStrictEqual(n.players[0].tokens.map((t) => t.value), [7, 7], 'best tokens first');
+  assert.deepStrictEqual(n.piles.collar, [5, 5, 5]);
+  assert.strictEqual(n.players[0].bonus.length, 0);
+  no(g, 'a', { type: 'sell', good: 'steak', count: 1 }, /twos or more/);
+  ok(g, 'a', { type: 'sell', good: 'stick', count: 1 });
+  no(g, 'a', { type: 'sell', good: 'stick', count: 5 });
+  no(g, 'a', { type: 'sell', good: 'dog', count: 1 });
+  for (const size of [3, 4, 5, 6, 7]) {
+    n = ok(setup({ hand: Array(size).fill('stick') }), 'a', { type: 'sell', good: 'stick', count: size });
+    const pile = Math.min(size, 5);
+    assert.strictEqual(n.players[0].bonus[0].size, pile);
+    assert.ok(R.BONUS[pile].includes(n.players[0].bonus[0].value));
+    assert.strictEqual(n.bonus[pile].length, R.BONUS[pile].length - 1);
+  }
+  // fewer tokens than cards: take what's left, and still earn the bonus for the cards sold
+  g = setup({ hand: ['steak', 'steak', 'steak', 'collar'] });
+  g.piles.steak = [5];
+  no({ ...g, players: [{ ...g.players[0], hand: ['steak'] }, g.players[1]] }, 'a', { type: 'sell', good: 'steak', count: 1 }, /twos or more/); // even for the last token
+  n = ok(g, 'a', { type: 'sell', good: 'steak', count: 3 });
+  assert.strictEqual(n.players[0].tokens.length, 1);
+  assert.strictEqual(n.players[0].bonus[0].size, 3);
+  // our call: an empty bonus pile pays nothing
+  g = setup({ hand: ['stick', 'stick', 'stick'] });
+  g.bonus[3] = [];
+  assert.strictEqual(ok(g, 'a', { type: 'sell', good: 'stick', count: 3 }).players[0].bonus.length, 0);
+}
+
+/* ---------- end of a round ---------- */
+{
+  // three sold-out piles, at once
+  let g = setup({ hand: ['duck', 'duck'], dogs: 1 }, { dogs: 3 });
+  Object.assign(g.piles, { ball: [], stick: [], duck: [5, 5] });
+  let n = ok(g, 'a', { type: 'sell', good: 'duck', count: 2 });
+  assert.strictEqual(n.phase, 'roundOver');
+  assert.strictEqual(n.result.reason, 'piles');
+  assert.deepStrictEqual(n.result.scores.map((s) => s.total), [10, 5], 'the bigger pack earns 5');
+  assert.deepStrictEqual(n.players.map((p) => p.rosettes), [1, 0]);
+  no(n, 'b', { type: 'dogs' }, /over/);
+  // the loser starts the next round, once both are ready
+  n = ok(n, 'a', { type: 'next' });
+  n = ok(n, 'a', { type: 'next' });
+  assert.strictEqual(n.phase, 'roundOver');
+  n = ok(n, 'b', { type: 'next' });
+  assert.strictEqual(n.round, 2);
+  assert.strictEqual(n.turn, 1);
+  assert.strictEqual(n.deck.length, 40);
+  assert.deepStrictEqual(n.players.map((p) => p.rosettes), [1, 0]);
+
+  // the deck may hit exactly zero; the round ends only when the market can't be filled
+  const market = ['ball', 'dog', 'dog', 'stick', 'stick'];
+  n = ok(setup({}, {}, { market, deck: ['duck', 'duck'] }), 'a', { type: 'dogs' });
+  assert.strictEqual(n.phase, 'play');
+  assert.strictEqual(n.deck.length, 0);
+  n = ok(n, 'b', { type: 'take', good: 'ball' });
+  assert.strictEqual(n.result.reason, 'deck');
+  n = ok(setup({}, {}, { market, deck: ['duck'] }), 'a', { type: 'dogs' });
+  assert.strictEqual(n.result.reason, 'deck');
+  assert.strictEqual(n.market.length, 4);
+
+  // level packs: nobody gets the top dog token. Ties: bonus tokens, then goods tokens, then nobody
+  const coin = (...v) => v.map((value) => ({ good: 'stick', value }));
+  const tie = (a, b) => ok(setup({ dogs: 1, ...a }, { dogs: 3, ...b }, { market, deck: [] }), 'a', { type: 'dogs' }).result;
+  let r = tie({ tokens: coin(4, 3), bonus: [] }, { tokens: coin(4), bonus: [{ size: 3, value: 3 }] });
+  assert.deepStrictEqual(r.scores.map((s) => s.topDog), [0, 0]);
+  assert.deepStrictEqual([r.winner, r.decidedBy], [1, 'bonusTokens']);
+  r = tie({ tokens: coin(2, 2), bonus: [] }, { tokens: coin(4), bonus: [] });
+  assert.deepStrictEqual([r.winner, r.decidedBy], [0, 'goodsTokens']);
+  // the top dog token is not a bonus token
+  r = ok(setup({ dogs: 2, tokens: coin(1) }, { dogs: 0, tokens: [], bonus: [{ size: 4, value: 6 }] }, { market, deck: [] }), 'a', { type: 'dogs' }).result;
+  assert.deepStrictEqual([r.scores[0].total, r.scores[1].total, r.winner], [6, 6, 1]);
+  n = ok(setup({ dogs: 1, tokens: coin(4) }, { dogs: 3, tokens: coin(4) }, { market, deck: [] }), 'a', { type: 'dogs' });
+  assert.strictEqual(n.result.winner, null);
+  assert.deepStrictEqual(n.players.map((p) => p.rosettes), [0, 0]);
+  n = ok(ok(n, 'a', { type: 'next' }), 'b', { type: 'next' });
+  assert.strictEqual(n.turn, 1);
+
+  // two rosettes win the match
+  g = setup({ tokens: coin(4), rosettes: 1 }, {}, { market, deck: [] });
+  n = ok(g, 'a', { type: 'dogs' });
+  assert.strictEqual(n.phase, 'over');
+  no(n, 'a', { type: 'next' });
+}
+
+/* ---------- what each player can see ---------- */
+{
+  let g = setup({ hand: ['stick', 'stick', 'stick'], dogs: 2 }, { hand: ['collar'], dogs: 4 });
+  g = ok(g, 'a', { type: 'sell', good: 'stick', count: 3 });
+  const a = E.viewFor(g, 'a');
+  const b = E.viewFor(g, 'b');
+  assert.deepStrictEqual([a.players[1].hand, a.players[1].cards, a.players[1].dogs, a.players[1].hasDogs], [null, 1, null, true]);
+  assert.strictEqual(a.deck, 40);
+  assert.ok(a.players[0].bonus[0].value && a.last.bonus.value);
+  assert.deepStrictEqual(b.players[0].bonus, [{ size: 3 }]);
+  assert.deepStrictEqual(b.last.bonus, { size: 3 });
+  assert.deepStrictEqual(b.bonus, { 3: 6, 4: 6, 5: 5 });
+}
+
+/* ---------- random matches: always a legal move, no card or token lost ---------- */
+function legal(g) {
+  const p = g.players[g.turn];
+  const out = [{ type: 'dogs' }, ...R.KINDS.map((good) => ({ type: 'take', good }))];
+  for (const good of R.KINDS) for (let count = 1; count <= 7; count++) out.push({ type: 'sell', good, count });
+  const goods = g.market.filter((c) => c !== 'dog');
+  for (let m = 1; m < 1 << goods.length; m++) {
+    const take = goods.filter((_, i) => m & (1 << i));
+    const give = p.hand.filter((c) => !take.includes(c)).slice(0, take.length);
+    for (let d = 0; d <= take.length; d++) out.push({ type: 'swap', take, give: give.slice(0, take.length - d), dogs: d });
+  }
+  return out.filter((a) => !R.problem(p, g.market, a));
+}
+let rounds = 0;
+const reasons = { piles: 0, deck: 0 };
+for (let s = 0; s < 300; s++) {
+  const pick = rng(s);
+  let g = E.createGame({ players: PLAYERS, pick });
+  let sold = 0;
+  for (let step = 0; g.phase !== 'over'; step++) {
+    assert.ok(step < 5000);
+    if (g.phase === 'roundOver') {
+      g = E.act(E.act(g, 'a', { type: 'next' }, pick).state, 'b', { type: 'next' }, pick).state;
+      sold = 0;
+      continue;
+    }
+    let moves = legal(g);
+    assert.ok(moves.length, 'there is always something to do');
+    const sells = moves.filter((m) => m.type !== 'swap');
+    if (sells.length && pick(4)) moves = sells; // swaps alone could go on for ever
+    const r = E.act(g, g.players[g.turn].id, moves[pick(moves.length)], pick);
+    assert.ok(r.ok, r.error);
+    g = r.state;
+    if (g.last.type === 'sell') sold += g.last.count;
+    assert.strictEqual(sold + g.deck.length + g.market.length + total(g.players.map((p) => p.hand.length + p.dogs)), 55);
+    assert.strictEqual(total(R.KINDS.map((k) => g.piles[k].length)) + total(g.players.map((p) => p.tokens.length)), 38);
+    assert.strictEqual(total(Object.values(g.bonus).map((b) => b.length)) + total(g.players.map((p) => p.bonus.length)), 18);
+    assert.ok(g.players.every((p) => p.hand.length <= 7));
+    if (g.result && g.phase !== 'play') { rounds++; reasons[g.result.reason]++; }
+  }
+  assert.strictEqual(Math.max(...g.players.map((p) => p.rosettes)), 2);
+}
+assert.ok(reasons.piles && reasons.deck, 'both endings came up');
+
+/* ---------- the live table, saved to a file ---------- */
+(async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'treats-'));
+  const opts = { databaseUrl: '', dir, rules: E, name: 'treats' };
+  try {
+    const table = createTable({ store: await open(opts) });
+    const wss = new EventEmitter();
+    wss.clients = new Set();
+    table.attach(wss);
+    const sock = (identity) => {
+      const ws = new EventEmitter();
+      Object.assign(ws, { identity, readyState: 1, got: [], ping() {}, send: (d) => ws.got.push(JSON.parse(d)) });
+      ws.say = async (m) => { ws.emit('message', Buffer.from(JSON.stringify(m))); await new Promise((r) => setTimeout(r, 15)); };
+      ws.last = () => ws.got[ws.got.length - 1];
+      wss.emit('connection', ws);
+      return ws;
+    };
+    const h = sock({ id: 'player-hayden' });
+    const r = sock({ id: 'player-rachel' });
+    const x = sock({ id: 'player-x' });
+    for (const w of [h, r, x]) await w.say({ type: 'hello', id: 'player-rachel' });
+    assert.strictEqual(x.last().type, 'error');
+    assert.strictEqual(h.last().me, 'player-hayden', 'the cookie, not the page, says who you are');
+    assert.deepStrictEqual(table.online().sort(), ['Hayden', 'Rachel']);
+    await h.say({ type: 'start' });
+    const g = h.last().game;
+    const [mover, waiter] = g.turn === g.me ? [h, r] : [r, h];
+    await waiter.say({ type: 'act', action: { type: 'dogs' } });
+    assert.match(waiter.last().error, /not your turn/);
+    await mover.say({ type: 'act', action: { type: 'dogs' } });
+    assert.ok(mover.last().game.players[mover.last().game.me].dogs >= 3);
+    assert.strictEqual(waiter.last().game.last.type, 'dogs');
+    await h.say({ type: 'start' });
+    assert.match(h.last().error, /already going/);
+    const again = await open(opts);
+    assert.strictEqual(again.current().seq, 1, 'the game survives a restart');
+    await r.say({ type: 'quit' });
+    assert.strictEqual(h.last().game, null);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+  console.log(`treats ok (${rounds} random rounds: ${reasons.piles} ended on piles, ${reasons.deck} on the deck)`);
+})().catch((e) => { console.error(e); process.exit(1); });
