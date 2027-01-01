@@ -16,13 +16,10 @@
     <h1>Doggy Paddle</h1>
     <button id="help" class="help">How to play</button>
   </header>
-  <main>
-    <section id="lido" class="lido" aria-label="The big pool"></section>
-    <p id="status" class="status" aria-live="polite"></p>
-    <section id="me" class="player me"></section>
-    <section id="foe" class="player foe"></section>
-  </main>
-  <dialog id="rules"></dialog>
+  <main id="app"></main>
+  <dialog id="sheet"></dialog>
+  <div id="toast" class="toast" role="status" hidden></div>
+  <script src="/doggy-paddle/rules.js"></script>
   <script type="module" src="/doggy-paddle/app.js"></script>
 </body>
 </html>

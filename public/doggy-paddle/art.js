@@ -16,8 +16,6 @@ const MOTIF = {
   palm: ['#12804f', `<path d="${frond}" fill="#b6ec8a"/><path d="M20 36V6" stroke="#b6ec8a" stroke-width="2.2" stroke-linecap="round"/>`],
   shell: ['#f47fb4', `<path d="M15 33L16 29Q4 24 5 15Q6 9 11 10Q13 5 18 7Q20 4.500 22 7Q27 5 29 10Q34 9 35 15Q36 24 24 29L25 33z" fill="#fff2f7"/><path d="M20 28V11M17.500 28L12.500 14M22.500 28L27.500 14M16 28.500L8.500 18M24 28.500L31.500 18" stroke="#f47fb4" stroke-width="1.9" stroke-linecap="round"/>`],
 };
-export const COLOURS = ['parasol', 'lemon', 'fish', 'palm', 'shell'];
-export const PLURAL = { parasol: 'parasols', lemon: 'lemons', fish: 'fish', palm: 'palms', shell: 'shells' };
 export const tile = (name) => `<svg class="tile" viewBox="0 0 40 40" aria-hidden="true"><defs><clipPath id="sq"><rect width="40" height="40" rx="6"/></clipPath></defs><g clip-path="url(#sq)"><rect width="40" height="40" fill="${MOTIF[name][0]}"/>${MOTIF[name][1]}<path d="M0 36.500H40V40H0z" fill="#0b2350" opacity=".2"/><path d="M0 0H40V2.200H0z" fill="#fff" opacity=".45"/></g></svg>`;
 
 // --- inflatables: a fat rounded-square ring with a hole you can see the water through
