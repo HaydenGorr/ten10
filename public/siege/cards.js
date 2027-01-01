@@ -1,11 +1,12 @@
 // Card faces, drawn on canvas so the same art is used in the 3D scene and in the hand.
-// Sixty cards: five packs, strengths 0 to 11.
+// Fifty-four cards: six packs, strengths 1 to 9.
 export const PACKS = {
   ember: { a: '#d4503a', b: '#7c2424', mark: 'flame' },
   honey: { a: '#e2a63a', b: '#94581a', mark: 'bone' },
   moss: { a: '#7d9a46', b: '#3c5a2c', mark: 'leaf' },
   tide: { a: '#3f9bab', b: '#1d5668', mark: 'drop' },
   plum: { a: '#a06aa8', b: '#57306a', mark: 'moon' },
+  peat: { a: '#8c8076', b: '#332c30', mark: 'paw' },
 };
 const W = 300, H = 420;
 const INK = '#42261c';
@@ -16,6 +17,7 @@ function mark(x, kind, cx, cy, s) {
   if (kind === 'leaf') { x.moveTo(0, -1); x.bezierCurveTo(1, -.4, .9, .7, 0, 1); x.bezierCurveTo(-.9, .7, -1, -.4, 0, -1); }
   if (kind === 'drop') { x.moveTo(0, -1); x.bezierCurveTo(.3, -.4, .8, 0, .72, .42); x.arc(0, .36, .7, 0.05, Math.PI - .05); x.bezierCurveTo(-.8, 0, -.3, -.4, 0, -1); }
   if (kind === 'moon') { x.arc(0, 0, .95, .6, Math.PI * 2 - .9); x.bezierCurveTo(-.25, -.5, -.2, .5, .78, .54); }
+  if (kind === 'paw') for (const [a, b, r, t] of [[0, .38, .55, .46], [-.72, -.14, .22, .3], [-.28, -.6, .22, .32], [.28, -.6, .22, .32], [.72, -.14, .22, .3]]) { x.moveTo(a + r, b); x.ellipse(a, b, r, t, 0, 0, 7); }
   if (kind === 'bone') { x.rotate(-.7); for (const [a, b] of [[-.65, -.28], [-.65, .28], [.65, -.28], [.65, .28]]) { x.moveTo(a + .34, b); x.arc(a, b, .34, 0, 7); } x.rect(-.65, -.25, 1.3, .5); }
   x.fill(); x.restore();
 }
@@ -42,19 +44,14 @@ function tartan(x, pack, w, h, size) {
   x.globalAlpha = 1;
 }
 
+// which drawing each strength uses (eleven is the crowned one)
+const LOOKS = [0, 1, 2, 3, 4, 6, 7, 8, 10, 11];
+
 // each strength is its own character: bigger, better armed highland dogs as the number climbs
 function dog(x, n, pack) {
   const P = PACKS[pack];
   const line = (w = 5) => { x.lineWidth = w; x.strokeStyle = INK; x.lineJoin = x.lineCap = 'round'; x.stroke(); };
   x.save();
-  if (n === 0) { // the flea, the one thing an 11 is afraid of
-    x.translate(150, 286);
-    x.beginPath(); for (const s of [-1, 1]) { x.moveTo(s * 20, 20); x.quadraticCurveTo(s * 80, -14, s * 66, 66); x.moveTo(s * 30, 34); x.quadraticCurveTo(s * 50, 40, s * 40, 76); x.moveTo(s * 8, -48); x.quadraticCurveTo(s * 18, -88, s * 46, -82); } line(7);
-    blob(x, oval(0, 4, 48, 60), '#a0582f', { fur: 40 }); x.beginPath(); for (const y of [22, 40]) { x.moveTo(-42, y); x.quadraticCurveTo(0, y + 14, 42, y); } line(3);
-    blob(x, oval(-17, -16, 17, 18), '#fffbe9', { w: 4, dark: .2 }); blob(x, oval(18, -18, 15, 16), '#fffbe9', { w: 4, dark: .2 });
-    x.fillStyle = INK; x.beginPath(); x.arc(-13, -13, 6, 0, 7); x.arc(15, -15, 6, 0, 7); x.fill(); x.beginPath(); x.arc(0, 8, 13, .3, 2.8); line(4);
-    x.restore(); return;
-  }
   const big = .8 + n * .032; x.translate(150, 312); x.scale(big, big); x.rotate((n % 2 ? 1 : -1) * .05);
   const coat = ['#f6ead2', '#e8b873', '#f2e6d2', '#c9783d', '#b9b3ae', '#f6ead2'][n % 6], dark = ['#4a3434', '#9a5426', '#b8703a', '#7a3d1e', '#6a6068', '#4a3434'][n % 6];
   // a spear or a claymore over the shoulder
@@ -99,7 +96,7 @@ export function cardCanvas(pack, n) {
   tartan(x, pack, W, H, 74);
   // a pale painted glow behind the dog, grass at its feet
   let g = x.createRadialGradient(150, 275, 20, 150, 275, 185); g.addColorStop(0, 'rgba(255,248,222,.97)'); g.addColorStop(.62, 'rgba(255,246,216,.82)'); g.addColorStop(1, 'rgba(255,246,216,0)'); x.fillStyle = g; x.fillRect(0, 0, W, H);
-  dog(x, n, pack);
+  dog(x, LOOKS[n], pack);
   for (let k = 0; k < 90; k++) { const X = hair() * W, h = 14 + hair() * 34; x.strokeStyle = ['#7d9540', '#9fae54', '#5c7838'][k % 3]; x.lineWidth = 3 + hair() * 4; x.lineCap = 'round'; x.beginPath(); x.moveTo(X, 414); x.quadraticCurveTo(X, 405 - h * .6, X + (hair() - .5) * 26, 408 - h); x.stroke(); }
   // the top third is what shows when cards overlap, so it carries everything you need
   g = x.createLinearGradient(0, 0, 0, 150); g.addColorStop(0, p.b); g.addColorStop(.62, p.b + 'cc'); g.addColorStop(1, p.b + '00'); x.globalAlpha = .62; x.fillStyle = g; x.fillRect(0, 0, W, 150); x.globalAlpha = 1; x.restore();
