@@ -10,6 +10,9 @@
   ];
   const LETTERS = 'ABCDEFGHIJ';
 
+  const Art = window.BattleArt;
+  document.getElementById('backdrop').innerHTML = Art.backdrop();
+
   const app = document.getElementById('app');
   const connEl = document.getElementById('conn');
   const toastEl = document.getElementById('toast');
@@ -110,11 +113,48 @@
     }
     const cols = h('div', { class: 'cols' }, [...LETTERS].map((l) => h('span', {}, l)));
     const rows = h('div', { class: 'rows' }, Array.from({ length: SIZE }, (_, i) => h('span', {}, String(i + 1))));
-    return { el: h('div', { class: 'board-wrap' }, cols, rows, grid), grid, cells };
+    const svg = (cls) => {
+      const el = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      el.setAttribute('viewBox', '0 0 1000 1000');
+      el.setAttribute('class', cls);
+      return el;
+    };
+    const sea = svg('sea'), ships = svg('ships');
+    sea.innerHTML = Art.sea();
+    grid.prepend(sea, ships);
+    let drawn = '';
+    // list: [{x, y, len, h, sunk}]; redraws only when something changed
+    function setShips(list) {
+      const k = JSON.stringify(list);
+      if (k === drawn) return;
+      drawn = k;
+      ships.innerHTML = Art.fleet(withKinds(list));
+    }
+    return { el: h('div', { class: 'board-wrap' }, cols, rows, grid), grid, cells, setShips };
   }
 
-  function pips(len, sunk) {
-    return h('span', { class: 'pips' }, Array.from({ length: len }, () => h('i', { class: sunk ? 'x' : '' })));
+  // the server only knows lengths, so the first three-long ship is the cruiser and the next the submarine
+  function withKinds(list) {
+    const free = FLEET.map((f) => ({ ...f }));
+    return list.map((s) => {
+      const i = free.findIndex((f) => f.len === s.len);
+      return { ...s, kind: free.splice(i, 1)[0].name.toLowerCase() };
+    });
+  }
+
+  // side-on pictures of a whole fleet, with the sunk ones going under
+  function fleetRow(sunkLens) {
+    const gone = [...sunkLens];
+    return FLEET.map((f) => {
+      const j = gone.indexOf(f.len);
+      if (j !== -1) gone.splice(j, 1);
+      return profile(f, j !== -1);
+    });
+  }
+  function profile(f, sunk) {
+    const t = document.createElement('template');
+    t.innerHTML = Art.profile(f.name.toLowerCase(), sunk);
+    return t.content.firstChild;
   }
 
   // ---------- connection ----------
@@ -266,6 +306,7 @@
         prev = new Set(cellsOf(ship).map(([cx, cy]) => key(cx, cy)));
         bad = collides(ship);
       }
+      board.setShips(placed);
       board.cells.forEach((c, i) => {
         c.className = 'cell' + (occ.has(i) ? ' ship' : '') + (prev.has(i) ? (bad ? ' prev-bad' : ' prev') : '');
       });
@@ -273,7 +314,7 @@
         class: 'ship-btn' + (selected === i ? ' active' : '') + (slotUsed.includes(i) ? ' done' : ''),
         disabled: slotUsed.includes(i),
         onclick: () => { selected = i; paint(); },
-      }, pips(f.len), f.name)));
+      }, profile(f, false), f.name)));
       rotateBtn.textContent = horiz ? 'Direction: across' : 'Direction: down';
       rotateBtn.disabled = selected < 0;
       const left = FLEET.length - placed.length;
@@ -292,7 +333,7 @@
 
     mount('placing', h('div', { class: 'place' },
       h('div', { class: 'boardcol' }, board.el),
-      h('div', {},
+      h('div', { class: 'sheetlike' },
         h('h2', {}, 'Place your fleet'),
         status, tray,
         h('div', { class: 'actions', style: 'margin:14px 0' }, rotateBtn, randomBtn, clearBtn),
@@ -304,6 +345,9 @@
 
   function placedWaitingView() {
     const own = makeBoard(null);
+    own.setShips(S.myShips);
+    const dog = Art.dog();
+    dog.signal('dance');
     own.grid.parentElement.classList.add('locked');
     const note = h('p', {});
     function paint() {
@@ -313,7 +357,7 @@
     }
     mount('placed', h('div', { class: 'place' },
       h('div', { class: 'boardcol locked' }, own.el),
-      h('div', {}, h('h2', {}, 'Fleet locked in'), note, h('p', { class: 'note' }, h('span', { class: 'pulse' }), 'Waiting…')),
+      h('div', { class: 'sheetlike' }, dog.el, h('h2', {}, 'Fleet locked in'), note, h('p', { class: 'note' }, h('span', { class: 'pulse' }), 'Waiting…')),
     ), { refresh: paint });
     paint();
   }
@@ -328,7 +372,9 @@
     const statusMsg = h('div', { class: 'msg' });
     const statusSub = h('div', { class: 'sub' });
     const score = h('div', { class: 'score' });
-    const status = h('div', { class: 'status' }, h('div', {}, statusMsg, statusSub), score);
+    const dog = Art.dog();
+    const aim = h('div', { class: 'aim', 'aria-hidden': 'true' });
+    const status = h('div', { class: 'status' }, h('div', { class: 'lookout' }, dog.el, aim), h('div', { class: 'words', 'aria-live': 'polite' }, statusMsg, statusSub));
     const overBox = h('div', { hidden: true });
     const fireBtn = h('button', { onclick: fire }, 'Fire');
     const fireBar = h('div', { class: 'fire-bar' }, fireBtn);
@@ -349,6 +395,8 @@
       fireBtn.disabled = true;
     }
 
+    const report = (s, who) => (s ? `${who} ${s.hit ? 'hit' : 'missed'} at ${LETTERS[s.x]}${s.y + 1}.` : '');
+
     function paint(prevS) {
       const mine = S.phase === 'playing' && S.turn === S.you;
       const over = S.phase === 'over';
@@ -356,6 +404,7 @@
       const shots = new Map(S.myShots.map((s) => [key(s.x, s.y), s]));
       const sunk = new Set(S.oppSunk.flatMap((s) => cellsOf(s).map(([x, y]) => key(x, y))));
       const reveal = new Set((S.oppShips || []).flatMap((s) => cellsOf(s).map(([x, y]) => key(x, y))));
+      target.setShips([...S.oppSunk.map((s) => ({ ...s, sunk: true })), ...(S.oppShips || []).filter((s) => !S.oppSunk.some((d) => d.x === s.x && d.y === s.y))]);
       const lastMine = S.myShots[S.myShots.length - 1];
       target.cells.forEach((c, i) => {
         const s = shots.get(i);
@@ -363,13 +412,16 @@
         if (s) cls += s.hit ? (sunk.has(i) ? ' hit sunk' : ' hit') : ' miss';
         else if (reveal.has(i)) cls += ' reveal';
         if (sel && key(sel.x, sel.y) === i) cls += ' sel';
+        else if (sel && (sel.x === i % SIZE || sel.y === Math.floor(i / SIZE))) cls += ' bearing';
         if (lastMine && key(lastMine.x, lastMine.y) === i && (!prevS || prevS.myShots.length !== S.myShots.length)) cls += ' last';
         c.className = cls;
       });
       // own board
       const occ = new Set(S.myShips.flatMap((s) => cellsOf(s).map(([x, y]) => key(x, y))));
       const inc = new Map(S.oppShots.map((s) => [key(s.x, s.y), s]));
-      const mySunk = new Set(S.myShips.filter((s) => cellsOf(s).every(([x, y]) => inc.get(key(x, y))?.hit)).flatMap((s) => cellsOf(s).map(([x, y]) => key(x, y))));
+      const isDown = (s) => cellsOf(s).every(([x, y]) => inc.get(key(x, y))?.hit);
+      const mySunk = new Set(S.myShips.filter(isDown).flatMap((s) => cellsOf(s).map(([x, y]) => key(x, y))));
+      own.setShips(S.myShips.map((s) => ({ ...s, sunk: isDown(s) })));
       const lastOpp = S.oppShots[S.oppShots.length - 1];
       own.cells.forEach((c, i) => {
         const s = inc.get(i);
@@ -380,22 +432,8 @@
         c.className = cls;
       });
       // fleets remaining
-      const oppSunkLens = S.oppSunk.map((s) => s.len);
-      const remaining = [...FLEET.map((f) => f.len)];
-      const enemy = [];
-      for (const f of FLEET) {
-        const j = oppSunkLens.indexOf(f.len);
-        if (j !== -1) { oppSunkLens.splice(j, 1); enemy.push(pips(f.len, true)); } else enemy.push(pips(f.len, false));
-      }
-      enemyFleet.replaceChildren(...enemy);
-      const mineSunkLens = S.myShips.filter((s) => cellsOf(s).every(([x, y]) => inc.get(key(x, y))?.hit)).map((s) => s.len);
-      const myRow = [];
-      for (const f of FLEET) {
-        const j = mineSunkLens.indexOf(f.len);
-        if (j !== -1) { mineSunkLens.splice(j, 1); myRow.push(pips(f.len, true)); } else myRow.push(pips(f.len, false));
-      }
-      myFleet.replaceChildren(...myRow);
-      void remaining;
+      enemyFleet.replaceChildren(...fleetRow(S.oppSunk.map((s) => s.len)));
+      myFleet.replaceChildren(...fleetRow(S.myShips.filter(isDown).map((s) => s.len)));
 
       // status
       status.classList.toggle('mine', mine);
@@ -405,11 +443,13 @@
         statusSub.textContent = '';
       } else if (mine) {
         statusMsg.textContent = 'Your turn';
-        statusSub.textContent = sel ? 'Tap the target again or press Fire' : 'Tap a square to aim';
+        statusSub.textContent = sel ? 'Tap the target again or press Fire' : (report(lastOpp, oppName()) + ' Tap a square to aim.').trim();
       } else {
         statusMsg.textContent = S.oppConnected ? `${oppName()} is aiming…` : `${oppName()} is offline`;
-        statusSub.textContent = S.oppConnected ? '' : 'The game continues when they come back';
+        statusSub.textContent = S.oppConnected ? report(lastMine, 'You') : 'The game continues when they come back';
       }
+      aim.textContent = mine && sel ? LETTERS[sel.x] + (sel.y + 1) : '';
+      dog.signal(over ? (S.winner === S.you ? 'cheer' : 'rest') : !mine ? 'dance' : sel ? LETTERS[sel.x] + (sel.y + 1) : 'rest');
       // haptics on state changes
       if (prevS && S.oppShots.length > prevS.oppShots.length) buzz(S.oppShots[S.oppShots.length - 1].hit ? [60, 40, 60] : 20);
       if (prevS && S.myShots.length > prevS.myShots.length && S.myShots[S.myShots.length - 1].hit) buzz(40);
@@ -431,13 +471,10 @@
       }
     }
 
-    mount('battle', h('div', {},
-      overBox, status,
-      h('div', { class: 'battle' },
-        h('section', { class: 'panel' }, h('h3', {}, `${oppName()}’s waters`, enemyFleet), target.el),
-        h('section', { class: 'panel own' }, h('h3', {}, 'Your fleet', myFleet), own.el),
-      ),
-      fireBar,
+    mount('battle', h('div', { class: 'battle' },
+      h('div', { class: 'bridge' }, status, overBox, fireBar),
+      h('section', { class: 'panel enemy' }, h('h3', {}, `${oppName()}’s waters`), target.el, enemyFleet),
+      h('section', { class: 'panel own' }, h('h3', {}, 'Your fleet'), own.el, myFleet, score),
     ), { refresh: paint });
     paint(null);
   }
