@@ -10,8 +10,8 @@ console.error = (...a) => { throw new Error(a.map(String).join(' ')); };
 
 const at = (name) => B.SPACES.findIndex((s) => s.name === name);
 const pl = (s, id) => s.players.find((p) => p.id === id);
-const game = (n = 2, opts = {}) => M.createGame({
-  players: Array.from({ length: n }, (_, i) => ({ id: 'p' + i, kind: 'bot' })), seed: 1, shuffleOrder: false, ...opts,
+const game = (n = 2, { skills = [], ...opts } = {}) => M.createGame({
+  players: Array.from({ length: n }, (_, i) => ({ id: 'p' + i, kind: 'bot', skill: skills[i] })), seed: 1, shuffleOrder: false, ...opts,
 });
 const own = (s, pid, ...names) => names.forEach((n) => { s.props[at(n)].owner = pid; });
 function go(s, pid, action) {
@@ -25,18 +25,45 @@ function go(s, pid, action) {
 function playOut(n, seed, opts) {
   let s = game(n, { seed, shuffleOrder: true, freeParking: true, ...opts });
   let moves = 0;
+  let luck = seed; // repeatable stand-in for Math.random
+  const random = () => (luck = (luck * 48271) % 2147483647) / 2147483647;
   let turn = s.turnNo;
   while (s.phase !== 'over') {
-    const p = s.players.find((x) => chooseAction(s, x.id));
+    let action = null;
+    const p = s.players.find((x) => (action = chooseAction(s, x.id, {}, random)));
     assert.ok(p, `nobody will move in ${s.phase} (${n} players, seed ${seed})`);
-    s = go(s, p.id, chooseAction(s, p.id));
+    s = go(s, p.id, action);
     if (s.turnNo !== turn) { turn = s.turnNo; moves = 0; }
     assert.ok(++moves < 400, `turn never ends (${n} players, seed ${seed})`);
     assert.ok(s.turnNo < 400 * n, `game never ends (${n} players, seed ${seed})`);
   }
+  return s.winner;
 }
 for (const n of [2, 3, 4, 5]) playOut(n, n);
 playOut(4, 9, { limitedBuildings: true });
+// poor and mixed bots still play legally and finish
+playOut(2, 6, { skills: [0, 0] });
+playOut(3, 7, { skills: [0.5, 0.5, 0.5] });
+playOut(5, 8, { skills: [0, 0.25, 0.5, 0.75, 1], limitedBuildings: true });
+
+// ---- skill: kept on bot seats, and a higher one wins ----
+{
+  const s = M.createGame({ players: [{ id: 'a', skill: 0.2 }, { id: 'b', kind: 'bot', skill: 7 }, { id: 'c', kind: 'bot' }, { id: 'd', kind: 'bot', skill: 0.4 }], shuffleOrder: false });
+  assert.deepStrictEqual(s.players.map((p) => p.skill), [undefined, 1, 1, 0.4]);
+  const wins = [1, 2, 3, 4, 5, 6].filter((seed) => playOut(2, seed, { skills: [0.2, 1] }) === 'p1').length;
+  assert.ok(wins >= 5, `the better bot only won ${wins} of 6`);
+
+  // full skill takes the best option, none takes the worst, and luck decides in between
+  const buy = game(2, { skills: [0.5] });
+  buy.phase = 'buy'; buy.pendingBuy = 3; pl(buy, 'p0').pos = 3;
+  assert.strictEqual(chooseAction(buy, 'p0', {}, () => 0.1).type, 'buy');
+  assert.strictEqual(chooseAction(buy, 'p0', {}, () => 0.9).type, 'decline');
+  pl(buy, 'p0').skill = 1;
+  assert.strictEqual(chooseAction(buy, 'p0', {}, () => 0.99).type, 'buy');
+  // forced moves aren't up to luck
+  const roll = game(2, { skills: [0] });
+  assert.strictEqual(chooseAction(roll, 'p0').type, 'roll');
+}
 
 // ---- keeps to itself: no changes to the state, no peeking at the dice or decks ----
 {
