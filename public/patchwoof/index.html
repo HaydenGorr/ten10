@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#d99a35">
+  <title>Patchwoof</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Grandstander:wght@500;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/patchwoof/style.css">
+</head>
+<body>
+  <canvas id="quilt" aria-label="The quilt"></canvas>
+  <div id="over"></div>
+  <header class="top">
+    <a class="label home" href="/">‹ Games</a>
+    <svg class="title" viewBox="0 0 330 64" role="img" aria-label="Patchwoof">
+      <text class="t1" x="165" y="47">Patchwoof</text><text class="t2" x="165" y="47">Patchwoof</text><text class="t3" x="165" y="47">Patchwoof</text><text class="t4" x="165" y="47">Patchwoof</text>
+    </svg>
+    <span id="left" class="label left"></span>
+  </header>
+  <section id="who" class="whos"></section>
+  <footer class="tray">
+    <div class="hoop"><canvas id="next" width="300" height="300"></canvas></div>
+    <div class="say">
+      <p id="msg" aria-live="polite"></p>
+      <div id="acts" class="acts"></div>
+    </div>
+  </footer>
+  <script type="module" src="/patchwoof/app.js"></script>
+</body>
+</html>
