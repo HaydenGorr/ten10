@@ -8,6 +8,18 @@ A private games site for exactly two people, Hayden and Rachel.
 
 Game logic: Wordle is in `server.js` and `lib/game.js`; Battleships in `lib/battleships.js`, page in `public/battleships/`. Each game has its own websocket path (`/ws` for Wordle, `/bs/ws` for Battleships) on the same server.
 
+## Pink City
+
+A two-player trading card game at `/pink-city`, with the rules of the card game Jaipur and our own names, art and wording. Two players trade goods at a five-card bazaar, sell sets for rupees, and the first to two garlands wins the match.
+
+- `public/pink-city/rules.js` holds the card and token counts and decides whether a move is legal; the page and the server share it. `lib/pink-city/engine.js` plays the moves and scores rounds, `lib/pink-city/room.js` is the table (`/pink-city/ws`).
+- Saved like Monopoly (`lib/monopoly/store.js`): Postgres table `pink_city_game` when `DATABASE_URL` is set, otherwise `data/pink_city-game.json`.
+- The other player's hand and bonus values are never sent to your browser until the round is scored. Camel counts are open to both players.
+- The rupees left for each good are off the table, behind its "Prices" button.
+- House rule: goods values are random each round (`randomPrices`, on in `room.js`). Each token lands within 2 of its standard value, never under 1, and pile lengths stay the same.
+- Two things the published rules leave open: an empty bonus pile pays no bonus, and a round level after every tie-break gives nobody a garland.
+- Locally, `DUELLE_GATE=off npm start`, then `/pink-city/?as=player-hayden` and `/pink-city/?as=player-rachel`.
+
 ## Wordle
 
 A two-player Wordle duel. Each player secretly picks a word for the other, then you race to crack it.
@@ -42,3 +54,6 @@ Server is Node + Express + `ws` with in-memory rooms (the secret word never leav
 
 ## Play the bot
 The home page has a "Play the bot" button. It opens a room with a built-in bot ("Bot") already seated. The bot picks its own word, locks in a guess every round, accepts rematches, and plays only from what its seat can see: the colours of every revealed guess against the word it is trying to guess.
+
+## Monopoly seats and bots
+The lobby sets who plays: either person can sit out (they can still watch), and up to three bots can join, for 2 to 5 players. Each game deals the bots' names at random from Benj, JJ and Lorelai. `lib/monopoly/bots.js` runs the bots on the server. People sit together in turn order and the bots all play after them in one go, with no dice or hops to watch: the page gets the result and a short recap. They only slow down for an auction a person is still in. Bots only move while someone has the page open, and a trade offer to a person stays open while play carries on. How a bot decides is `chooseAction(state, playerId, memory)` in `lib/monopoly/bot.js`; without that file they play a simple stand-in. The lobby's bot intelligence slider is saved as `skill` (0 to 1) on each bot's seat: at 1 a bot always takes its best idea, and lower down it slides towards worse ones.

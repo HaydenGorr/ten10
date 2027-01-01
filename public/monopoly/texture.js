@@ -1,13 +1,12 @@
-// Draws the flat board (tiles, corners, centre art) onto a canvas used as the board's texture.
+// Draws the flat board (tiles, corners, the park) onto a canvas used as the board's texture.
 import { SPACES, GROUPS } from '/monopoly/board.js';
+import { icon, ICON_AT, INK, dogReady } from '/monopoly/icons.js';
 
 export const S = 2048;            // canvas size
 export const C = 270;             // corner size
 export const W = (S - 2 * C) / 9; // ordinary tile width
 export const BOARD = 10;          // board size in world units
-const FONT = "'Outfit', system-ui, sans-serif";
-const CREAM = '#f6f1e4';
-const INK = '#1d1a33';
+const FONT = "'Bricolage Grotesque', system-ui, sans-serif";
 
 export function tileCentre(i) {
   const side = Math.floor(i / 10), k = i % 10;
@@ -16,149 +15,134 @@ export function tileCentre(i) {
   return [[S - t, S - C / 2], [C / 2, S - t], [t, C / 2], [S - C / 2, t]][side];
 }
 
-function wrap(ctx, text, maxW) {
-  const words = text.split(' '), lines = [];
-  let line = '';
-  for (const w of words) {
-    const t = line ? line + ' ' + w : w;
-    if (ctx.measureText(t).width > maxW && line) { lines.push(line); line = w; } else line = t;
+// The biggest size at which the text fits: no line wider than maxW, no more than maxLines.
+function block(ctx, text, y, maxW, size, maxLines = 3) {
+  const words = text.split(' ');
+  for (;; size--) {
+    ctx.font = `800 ${size}px ${FONT}`;
+    const lines = [];
+    let line = '';
+    for (const w of words) {
+      const t = line ? line + ' ' + w : w;
+      if (ctx.measureText(t).width > maxW && line) { lines.push(line); line = w; } else line = t;
+    }
+    lines.push(line);
+    if (size > 12 && (lines.length > maxLines || lines.some((l) => ctx.measureText(l).width > maxW))) continue;
+    lines.forEach((l, n) => ctx.fillText(l, 0, y + (n + 0.5) * size * 0.95));
+    return;
   }
-  if (line) lines.push(line);
-  return lines;
 }
-function textBlock(ctx, text, y, size, maxW, weight = 700) {
-  ctx.font = `${weight} ${size}px ${FONT}`;
-  let lines = wrap(ctx, text, maxW);
-  while (lines.length > 3 && size > 14) { size -= 2; ctx.font = `${weight} ${size}px ${FONT}`; lines = wrap(ctx, text, maxW); }
-  lines.forEach((l, n) => ctx.fillText(l, 0, y + n * size * 1.08));
-  return lines.length * size * 1.08;
-}
+// what fits on a tile; the full name is on the card
+const shortName = (sp) => sp.name.replace(' (Church in the Dark)', '').replace(/ station$/i, '');
 
-function drawIcon(ctx, kind, y, s) {
-  ctx.save(); ctx.translate(0, y); ctx.lineWidth = s * 0.09; ctx.lineJoin = ctx.lineCap = 'round';
-  ctx.strokeStyle = INK; ctx.fillStyle = INK;
-  if (kind === 'station') { // front of a train
-    ctx.beginPath(); ctx.roundRect(-s * 0.32, -s * 0.45, s * 0.64, s * 0.72, s * 0.14); ctx.stroke();
-    ctx.fillRect(-s * 0.22, -s * 0.32, s * 0.44, s * 0.22);
-    ctx.beginPath(); ctx.arc(-s * 0.15, s * 0.1, s * 0.06, 0, 7); ctx.arc(s * 0.15, s * 0.1, s * 0.06, 0, 7); ctx.fill();
-    ctx.beginPath(); ctx.moveTo(-s * 0.2, s * 0.3); ctx.lineTo(-s * 0.34, s * 0.48); ctx.moveTo(s * 0.2, s * 0.3); ctx.lineTo(s * 0.34, s * 0.48); ctx.stroke();
-  } else if (kind === 'bike') {
-    ctx.beginPath(); ctx.arc(-s * 0.28, s * 0.15, s * 0.18, 0, 7); ctx.stroke();
-    ctx.beginPath(); ctx.arc(s * 0.28, s * 0.15, s * 0.18, 0, 7); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(-s * 0.28, s * 0.15); ctx.lineTo(-s * 0.05, -s * 0.15); ctx.lineTo(s * 0.18, -s * 0.15); ctx.lineTo(s * 0.28, s * 0.15); ctx.moveTo(-s * 0.05, -s * 0.15); ctx.lineTo(s * 0.02, s * 0.15); ctx.lineTo(s * 0.18, -s * 0.15); ctx.moveTo(-s * 0.1, -s * 0.3); ctx.lineTo(s * 0.02, -s * 0.3); ctx.stroke();
-    ctx.fillStyle = '#00ccbc'; ctx.fillRect(-s * 0.36, -s * 0.5, s * 0.3, s * 0.24);
-  } else if (kind === 'tv') {
-    ctx.beginPath(); ctx.roundRect(-s * 0.42, -s * 0.36, s * 0.84, s * 0.56, s * 0.08); ctx.stroke();
-    ctx.fillStyle = '#e50914'; ctx.font = `800 ${s * 0.36}px ${FONT}`; ctx.fillText('N', 0, -s * 0.2);
-    ctx.beginPath(); ctx.moveTo(-s * 0.18, s * 0.36); ctx.lineTo(s * 0.18, s * 0.36); ctx.stroke();
-  } else if (kind === 'chest') {
-    ctx.fillStyle = '#c98b3c'; ctx.beginPath(); ctx.roundRect(-s * 0.4, -s * 0.3, s * 0.8, s * 0.6, s * 0.06); ctx.fill(); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(-s * 0.4, -s * 0.06); ctx.lineTo(s * 0.4, -s * 0.06); ctx.stroke();
-    ctx.fillStyle = '#f4d23c'; ctx.fillRect(-s * 0.07, -s * 0.12, s * 0.14, s * 0.16);
-  } else if (kind === 'chance') {
-    ctx.fillStyle = '#f28c28'; ctx.font = `800 ${s * 1.05}px ${FONT}`; ctx.fillText('?', 0, -s * 0.5);
-  } else if (kind === 'tax') {
-    ctx.beginPath(); ctx.arc(0, 0, s * 0.36, 0, 7); ctx.stroke();
-    ctx.font = `800 ${s * 0.42}px ${FONT}`; ctx.fillText('£', 0, -s * 0.24);
-  }
+function inTile(ctx, i, paint) {
+  const [x, y] = tileCentre(i);
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(Math.floor(i / 10) * Math.PI / 2);
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  paint();
   ctx.restore();
 }
 
-function drawTile(ctx, i) {
-  const sp = SPACES[i], side = Math.floor(i / 10);
-  const [cx, cy] = tileCentre(i);
-  ctx.save(); ctx.translate(cx, cy); ctx.rotate(side * Math.PI / 2);
-  ctx.strokeStyle = 'rgba(29,26,51,.55)'; ctx.lineWidth = 2.5;
-  ctx.strokeRect(-W / 2, -C / 2, W, C);
-  ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillStyle = INK;
-  const top = -C / 2, maxW = W - 14;
-  if (sp.kind === 'property') {
-    const g = GROUPS[sp.group];
-    ctx.fillStyle = g.colour; ctx.fillRect(-W / 2, top, W, C * 0.22);
-    ctx.strokeRect(-W / 2, top, W, C * 0.22);
-    ctx.fillStyle = INK; textBlock(ctx, sp.name.toUpperCase(), top + C * 0.26, 30, maxW, 800);
+function drawTile(ctx, i, dogImg) {
+  const sp = SPACES[i], top = -C / 2;
+  const prop = sp.kind === 'property';
+  ctx.strokeStyle = '#dccdb0'; ctx.lineWidth = 4;
+  ctx.strokeRect(-W / 2, top, W, C);
+  if (prop) {
+    ctx.fillStyle = GROUPS[sp.group].colour;
+    ctx.beginPath(); ctx.roundRect(-W / 2 + 8, top + 8, W - 16, 58, 12); ctx.fill();
   } else {
-    const label = sp.kind === 'chest' ? 'COMMUNITY CHEST' : sp.name.toUpperCase();
-    textBlock(ctx, label, top + 12, 26, maxW, 800);
-    drawIcon(ctx, sp.icon || sp.kind, top + C * 0.6, 78);
+    const a = sp.kind === 'station' ? '#3c66c9' : sp.kind === 'chest' ? '#a66b4a' : '#ff9d4d';
+    icon(ctx, ICON_AT[i], 0, top + 66, 92, { a, b: '#ffd24a', c: '#ffffff', k: INK, line: INK, lw: 4, dogImg });
   }
-  ctx.fillStyle = INK; ctx.font = `700 30px ${FONT}`;
+  ctx.fillStyle = INK;
+  block(ctx, shortName(sp), prop ? top + 80 : top + 120, W - 18, prop ? 36 : 31, prop ? 3 : 2);
   const price = sp.price ? '£' + sp.price : sp.kind === 'tax' ? 'Pay £' + sp.amount : '';
-  if (price) ctx.fillText(price, 0, C / 2 - 48);
+  if (price) { ctx.fillStyle = '#75654a'; ctx.font = `800 31px ${FONT}`; ctx.fillText(price, 0, C / 2 - 54); }
+}
+
+const CORNERS = {
+  0: { bg: '#ea4f47', text: 'GO' },
+  10: { bg: '#b9a3e6', text: 'In bed' },
+  20: { bg: '#566173', text: 'Free parking' },
+  30: { bg: '#3c4a86', text: 'Go to bed' },
+};
+function drawCorner(ctx, i) {
+  const c = CORNERS[i];
+  ctx.fillStyle = c.bg; ctx.fillRect(-C / 2 + 6, -C / 2 + 6, C - 12, C - 12);
+  if (i === 10) { // pieces passing through stand on the outer strip, sleepers in the square
+    ctx.rotate(-Math.PI / 2);
+    const b = C * 0.68;
+    ctx.fillStyle = '#e4d8fa';
+    ctx.fillRect(C / 2 - b, -C / 2 + 6, b - 6, b);
+    ctx.fillStyle = INK; ctx.font = `800 25px ${FONT}`;
+    ctx.save(); ctx.translate(-C / 2 + (C - b) / 2 + 2, -C / 2 + b / 2); ctx.rotate(Math.PI / 2); ctx.fillText('Just', 0, 0); ctx.restore();
+    ctx.fillText('visiting', C / 2 - b / 2, C / 2 - (C - b) / 2 + 2);
+    ctx.translate(C / 2 - b / 2, -C / 2 + b / 2);
+    ctx.rotate(Math.PI / 4);
+    icon(ctx, 'bed', 0, -20, 92, { a: '#8f6fd6', b: '#ef7fb0', c: '#ffffff', k: INK, line: INK, lw: 4 });
+    ctx.fillStyle = INK; block(ctx, c.text, 32, 150, 34, 1);
+    return;
+  }
+  ctx.rotate(-Math.PI / 4);
+  ctx.fillStyle = '#ffffff';
+  if (i === 0) {
+    icon(ctx, 'paw', 0, -52, 76, { a: '#ffffff', k: INK });
+    block(ctx, c.text, -18, 200, 100, 1);
+    block(ctx, 'Collect £200', 78, 150, 25, 1);
+  } else if (i === 30) block(ctx, c.text, 66, 190, 38, 1); // the bed itself stands here, see town.js
+  else {
+    icon(ctx, ICON_AT[i], 0, -26, 108, { a: '#ffd24a', b: '#ef7fb0', c: '#ffffff', k: INK, line: INK, lw: 4 });
+    block(ctx, c.text, 36, i === 20 ? 150 : 190, 36, 2);
+  }
+}
+
+const PARK = [C + 200, S - 2 * C - 400]; // the lawn's near edge and size
+function drawPark(ctx) {
+  const L = S - 2 * C, [p, n] = PARK;
+  ctx.save();
+  ctx.beginPath(); ctx.rect(C, C, L, L); ctx.clip();
+  ctx.fillStyle = '#d9cdb6'; ctx.fillRect(C, C, L, L);
+  ctx.beginPath(); ctx.roundRect(p, p, n, n, 90); ctx.clip();
+  ctx.fillStyle = '#8fc866'; ctx.fillRect(p, p, n, n);
+  for (let k = 0; k < 26; k++) { // mown patches, the same every time
+    const u = (k * 0.618) % 1, v = (k * 0.377 + 0.13) % 1;
+    ctx.globalAlpha = 0.25; ctx.fillStyle = k % 2 ? '#a6da78' : '#7db858';
+    ctx.beginPath(); ctx.ellipse(p + u * n, p + v * n, 90, 50, k, 0, 7); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  const river = (colour, width, dash = []) => {
+    ctx.strokeStyle = colour; ctx.lineWidth = width; ctx.setLineDash(dash);
+    ctx.beginPath(); ctx.moveTo(C + 100, 760);
+    ctx.bezierCurveTo(700, 560, 820, 980, 1100, 760);
+    ctx.bezierCurveTo(1300, 600, 1400, 760, S - C - 100, 640);
+    ctx.stroke(); ctx.setLineDash([]);
+  };
+  ctx.lineCap = 'round';
+  river('#e9dcb4', 170); river('#62b7dc', 138); river('#8fd0ea', 6, [46, 60]);
+  // the path up to the bandstand
+  ctx.strokeStyle = ctx.fillStyle = '#f0e3c0';
+  ctx.lineWidth = 46; ctx.beginPath(); ctx.moveTo(S / 2, p + n); ctx.lineTo(S / 2, 1290); ctx.stroke();
+  ctx.beginPath(); ctx.arc(S / 2, 1130, 212, 0, 7); ctx.fill();
   ctx.restore();
 }
 
-function drawCorner(ctx, i) {
-  const sp = SPACES[i], side = i / 10;
-  const [cx, cy] = tileCentre(i);
-  ctx.save(); ctx.translate(cx, cy);
-  ctx.strokeStyle = 'rgba(29,26,51,.55)'; ctx.lineWidth = 2.5; ctx.strokeRect(-C / 2, -C / 2, C, C);
-  ctx.rotate(side * Math.PI / 2 - Math.PI / 4);
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = INK;
-  if (i === 0) {
-    ctx.font = `600 22px ${FONT}`; ctx.fillText('COLLECT £200', 0, -70); ctx.fillText('AS YOU PASS', 0, -44);
-    ctx.font = `800 110px ${FONT}`; ctx.fillStyle = '#e0322f'; ctx.fillText('GO', 0, 26);
-    ctx.fillStyle = '#e0322f'; ctx.beginPath(); ctx.moveTo(70, 100); ctx.lineTo(-40, 100); ctx.lineTo(-40, 84); ctx.lineTo(-80, 108); ctx.lineTo(-40, 132); ctx.lineTo(-40, 116); ctx.lineTo(70, 116); ctx.fill();
-  } else if (i === 10) {
-    // bed sits in the inner square; "just visiting" runs round the outside
-    ctx.rotate(Math.PI / 4);
-    const b = C * 0.66;
-    ctx.fillStyle = '#e9e1f7'; ctx.fillRect(C / 2 - b, -C / 2, b, b); ctx.strokeRect(C / 2 - b, -C / 2, b, b);
-    ctx.save(); ctx.translate(C / 2 - b / 2, -C / 2 + b / 2); ctx.rotate(-Math.PI / 4);
-    ctx.fillStyle = '#8b5cf6'; ctx.beginPath(); ctx.roundRect(-58, -6, 116, 44, 10); ctx.fill();
-    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.roundRect(-52, -22, 40, 24, 8); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.stroke();
-    ctx.fillStyle = INK; ctx.fillRect(-62, -26, 8, 72); ctx.fillRect(54, 6, 8, 40);
-    ctx.font = `800 26px ${FONT}`; ctx.fillText('IN BED', 0, -50); ctx.font = `700 22px ${FONT}`; ctx.fillText('z z z', 30, -18);
-    ctx.restore();
-    ctx.fillStyle = INK; ctx.font = `700 24px ${FONT}`;
-    ctx.save(); ctx.translate(-C / 2 + (C - b) / 2, -C / 2 + b / 2); ctx.rotate(Math.PI / 2); ctx.fillText('JUST', 0, 0); ctx.restore();
-    ctx.save(); ctx.translate(C / 2 - b / 2 - (C - b) / 2 + 10, C / 2 - (C - b) / 2); ctx.fillText('VISITING', 0, 0); ctx.restore();
-  } else if (i === 20) {
-    ctx.font = `800 30px ${FONT}`; ctx.fillText('FREE', 0, -78); ctx.fillText('PARKING', 0, 82);
-    ctx.fillStyle = '#1f4fa3'; ctx.beginPath(); ctx.roundRect(-46, -46, 92, 92, 16); ctx.fill();
-    ctx.fillStyle = '#fff'; ctx.font = `800 72px ${FONT}`; ctx.fillText('P', 0, 4);
-  } else {
-    ctx.font = `800 30px ${FONT}`; ctx.fillText('GO TO', 0, -80); ctx.fillText('BED', 0, 84);
-    ctx.font = `800 64px ${FONT}`; ctx.fillStyle = '#8b5cf6'; ctx.fillText('Z', -30, 20); ctx.font = `800 46px ${FONT}`; ctx.fillText('Z', 12, -6); ctx.font = `800 32px ${FONT}`; ctx.fillText('Z', 44, -26);
-  }
-  ctx.restore();
-}
+// drawn sharper on big screens; everything above works in S x S units whatever the real size
+const SCALE = Math.min(innerWidth, innerHeight) >= 700 ? 1.5 : 1;
 
 async function baseTexture() {
-  await document.fonts.load(`700 20px Outfit`).catch(() => {});
-  await document.fonts.load(`800 20px Outfit`).catch(() => {});
-  const cv = document.createElement('canvas'); cv.width = cv.height = S;
+  await document.fonts.load(`800 20px 'Bricolage Grotesque'`).catch(() => {});
+  const dogImg = await dogReady;
+  const cv = document.createElement('canvas'); cv.width = cv.height = S * SCALE;
   const ctx = cv.getContext('2d');
-  ctx.fillStyle = CREAM; ctx.fillRect(0, 0, S, S);
-  // centre
-  const g = ctx.createRadialGradient(S / 2, S / 2, 50, S / 2, S / 2, S * 0.5);
-  g.addColorStop(0, '#efe7f9'); g.addColorStop(1, '#e3d8f2');
-  ctx.fillStyle = g; ctx.fillRect(C, C, S - 2 * C, S - 2 * C);
-  ctx.save(); ctx.translate(S / 2, S / 2); ctx.rotate(-Math.PI / 4);
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  const dog = new Image(); dog.src = '/gate-dog.gif';
-  await dog.decode().catch(() => {});
-  if (dog.naturalWidth) { ctx.save(); ctx.beginPath(); ctx.arc(0, -60, 150, 0, 7); ctx.fillStyle = '#fff'; ctx.fill(); ctx.clip(); ctx.drawImage(dog, -150, -210, 300, 300); ctx.restore(); ctx.lineWidth = 10; ctx.strokeStyle = '#8b5cf6'; ctx.beginPath(); ctx.arc(0, -60, 150, 0, 7); ctx.stroke(); }
-  ctx.fillStyle = INK; ctx.font = `800 120px ${FONT}`; ctx.fillText('Hayden & Rachel', 0, 190);
-  ctx.font = `600 44px ${FONT}`; ctx.fillStyle = '#6b5f8f'; ctx.fillText('THE DANCING DOG EDITION', 0, 270);
-  ctx.restore();
-  // card piles
-  const pile = (x, y, rot, colour, label, kind) => {
-    ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
-    ctx.fillStyle = 'rgba(0,0,0,.12)'; ctx.beginPath(); ctx.roundRect(-150 + 8, -95 + 8, 300, 190, 18); ctx.fill();
-    ctx.fillStyle = colour; ctx.beginPath(); ctx.roundRect(-150, -95, 300, 190, 18); ctx.fill();
-    ctx.setLineDash([10, 8]); ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 4; ctx.beginPath(); ctx.roundRect(-136, -81, 272, 162, 12); ctx.stroke(); ctx.setLineDash([]);
-    ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `800 38px ${FONT}`;
-    ctx.fillText(label, 0, kind === 'chance' ? 0 : -18); if (kind !== 'chance') ctx.fillText('CHEST', 0, 24);
-    ctx.restore();
-  };
-  pile(C + 330, C + 330, Math.PI * 0.75, '#f28c28', 'CHANCE', 'chance');
-  pile(S - C - 330, S - C - 330, -Math.PI * 0.25, '#4aa3c7', 'COMMUNITY', 'chest');
-  ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.strokeRect(C, C, S - 2 * C, S - 2 * C); ctx.strokeRect(2, 2, S - 4, S - 4);
-  for (let i = 0; i < 40; i++) (i % 10 === 0 ? drawCorner : drawTile)(ctx, i);
+  ctx.scale(SCALE, SCALE);
+  ctx.fillStyle = '#f4ead6'; ctx.fillRect(0, 0, S, S);
+  for (let i = 0; i < 40; i++) inTile(ctx, i, () => (i % 10 ? drawTile(ctx, i, dogImg) : drawCorner(ctx, i)));
+  drawPark(ctx);
   return cv;
 }
-
 
 // Which tile a point on the canvas falls in (corners included), or -1 for the middle.
 export function tileAt(x, y) {
@@ -187,20 +171,21 @@ let base = null;
 export async function boardTexture(owners = {}, into = null) {
   base ||= await baseTexture();
   const cv = into || document.createElement('canvas');
-  cv.width = cv.height = S;
+  cv.width = cv.height = S * SCALE;
   const ctx = cv.getContext('2d');
-  ctx.drawImage(base, 0, 0);
+  ctx.scale(SCALE, SCALE);
+  ctx.drawImage(base, 0, 0, S, S);
   for (const [k, o] of Object.entries(owners)) {
     const i = Number(k), side = Math.floor(i / 10);
     const [cx, cy] = tileCentre(i);
     ctx.save(); ctx.translate(cx, cy); ctx.rotate(side * Math.PI / 2);
     if (o.mortgaged) {
-      ctx.fillStyle = 'rgba(40,36,70,.45)'; ctx.fillRect(-W / 2, -C / 2, W, C);
+      ctx.fillStyle = 'rgba(32,48,63,.5)'; ctx.fillRect(-W / 2, -C / 2, W, C);
       ctx.rotate(-Math.PI / 2.6); ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.font = `800 28px ${FONT}`; ctx.fillText('MORTGAGED', 0, 0); ctx.rotate(Math.PI / 2.6);
+      ctx.font = `800 28px ${FONT}`; ctx.fillText('Mortgaged', 0, 0); ctx.rotate(Math.PI / 2.6);
     }
     // owner strip along the outer edge
-    ctx.fillStyle = o.colour; ctx.fillRect(-W / 2 + 3, C / 2 - 30, W - 6, 26);
+    ctx.fillStyle = o.colour; ctx.beginPath(); ctx.roundRect(-W / 2 + 8, C / 2 - 32, W - 16, 24, 10); ctx.fill();
     ctx.restore();
   }
   return cv;

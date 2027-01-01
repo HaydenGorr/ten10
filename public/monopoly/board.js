@@ -3,14 +3,14 @@
 // standard UK game's, mapped onto those names in the doc's order within each group.
 
 export const GROUPS = {
-  1: { colour: '#8a5a3c', house: 50 },
-  2: { colour: '#9fd3ee', house: 50 },
-  3: { colour: '#d6408f', house: 100 },
-  4: { colour: '#f28c28', house: 100 },
-  5: { colour: '#e0322f', house: 150 },
-  6: { colour: '#f4d23c', house: 150 },
-  7: { colour: '#21a35a', house: 200 },
-  8: { colour: '#1f4fa3', house: 200 },
+  1: { colour: '#a66b4a', house: 50 },
+  2: { colour: '#7cc4ea', house: 50 },
+  3: { colour: '#ef7fb0', house: 100 },
+  4: { colour: '#ff9d4d', house: 100 },
+  5: { colour: '#ea4f47', house: 150 },
+  6: { colour: '#ffd24a', house: 150 },
+  7: { colour: '#3fa66b', house: 200 },
+  8: { colour: '#3c66c9', house: 200 },
 };
 
 // rent: [site only, 1 house, 2, 3, 4, hotel]

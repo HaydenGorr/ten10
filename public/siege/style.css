@@ -1,0 +1,48 @@
+:root { --ink: #42261c; --soft: #765a46; --paper: #fbf3dd; --teal: #1f7c8c; --cw: 112px; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; overflow: hidden; }
+body { background: #f3efdf; color: var(--ink); font: 500 17px/1.2 'Alegreya Sans', 'Gill Sans', sans-serif; -webkit-font-smoothing: antialiased; }
+button { font: inherit; color: inherit; cursor: pointer; border: 0; }
+button:focus-visible, a:focus-visible { outline: 3px solid var(--teal); outline-offset: 2px; }
+#stage { position: fixed; inset: 0; touch-action: none; }
+#stage canvas { display: block; width: 100%; height: 100%; }
+.top { position: fixed; inset: 0 0 auto; padding: calc(12px + env(safe-area-inset-top)) 20px 0; display: flex; align-items: center; gap: 18px; pointer-events: none; }
+.brand { pointer-events: auto; display: inline-flex; align-items: center; gap: 8px; color: var(--ink); text-decoration: none; font-weight: 800; background: var(--paper); border-radius: 11px; padding-right: 11px; }
+.mark { width: 30px; height: 30px; border-radius: 9px 7px 10px 6px; background: var(--ink); color: var(--paper); display: grid; place-items: center; font-size: 22px; line-height: 1; padding-bottom: 4px; }
+.title { font: 400 34px/1 'Skranji', Georgia, serif; color: var(--teal); -webkit-text-stroke: 7px var(--ink); paint-order: stroke fill; letter-spacing: .09em; }
+.who, .piles { background: var(--paper); border: 2.5px solid var(--ink); border-radius: 14px 11px 15px 10px; padding: 9px 15px 9px 10px; box-shadow: 0 3px 0 rgba(66, 38, 28, .28); }
+.who { display: flex; align-items: center; gap: 10px; }
+.foe, .piles { position: fixed; top: calc(66px + env(safe-area-inset-top)); }
+.foe { left: 20px; }
+.piles { right: 20px; display: flex; gap: 18px; }
+.avatar { width: 38px; height: 38px; border-radius: 50%; background: var(--c); border: 2.5px solid var(--ink); color: #fff; flex: none; display: grid; place-items: center; font: 400 19px/1 'Skranji', serif; }
+.who b, .pile b { display: block; font-size: 18px; font-weight: 800; line-height: 1.1; }
+small { color: var(--soft); font-size: 15px; }
+.pile { display: flex; gap: 10px; align-items: center; }
+.pile i { width: 32px; height: 45px; border-radius: 4px; background: center / cover; box-shadow: 0 0 0 2px var(--ink); }
+#foot { position: fixed; inset: auto 0 0; padding: 0 16px; pointer-events: none; }
+#foot button { pointer-events: auto; }
+.swap { pointer-events: auto; margin-left: auto; color: var(--ink); font-weight: 800; text-decoration: none; background: var(--paper); border: 2.5px solid var(--ink); border-radius: 11px 9px 12px 8px; padding: 6px 12px; }
+.acts { display: flex; gap: 9px; }
+.btn { height: 48px; padding: 0 18px; white-space: nowrap; border-radius: 13px 10px 14px 9px; background: var(--paper); border: 2.5px solid var(--ink); font-weight: 800; font-size: 18px; box-shadow: 0 3px 0 rgba(66, 38, 28, .28); }
+.btn.hot { background: #f0b43c; }
+.bar { position: absolute; display: flex; justify-content: space-between; align-items: center; left: 20px; right: 20px; bottom: calc(22px + env(safe-area-inset-bottom)); }
+.hand { display: flex; justify-content: center; height: calc(var(--cw) * 1.14); }
+.hand button { width: var(--cw); height: calc(var(--cw) * 1.4); flex: none; margin: 0 -6px; padding: 0; border-radius: calc(var(--cw) * .07); background: center / cover; transform: translateY(var(--y)) rotate(var(--r)); transform-origin: 50% 100%; transition: transform .18s ease-out; box-shadow: 0 0 0 2.5px var(--ink), 0 6px 12px rgba(66, 48, 20, .35); }
+.hand button:hover { transform: translateY(calc(var(--y) - 10px)) rotate(var(--r)); }
+.hand button[aria-pressed=true] { transform: translateY(-24px); box-shadow: 0 0 0 2.5px var(--ink), 0 0 0 7px #f0b43c, 0 12px 18px rgba(66, 48, 20, .4); }
+@media (max-width: 760px) {
+  :root { --cw: 67px; }
+  .top { padding-inline: 12px; justify-content: space-between; }
+  .title { font-size: 28px; -webkit-text-stroke-width: 6px; }
+  .foe { left: 10px; } .piles { right: 10px; gap: 12px; padding: 9px 12px 9px 10px; }
+  .who, .piles { min-height: 58px; } .pile { gap: 7px; } .pile i { width: 25px; height: 35px; }
+  .bar { position: static; margin-bottom: 30px; }
+  .swap { margin-left: 0; padding: 5px 9px; font-size: 15px; }
+  .brand span:last-child { display: none; } .brand { padding-right: 0; }
+  .btn { padding: 0 10px; font-size: 16px; } .acts { gap: 6px; }
+  .who { gap: 7px; padding: 7px 9px 7px 7px; } .who .avatar { width: 32px; height: 32px; } .who small { font-size: 13.5px; } .who span:last-child { max-width: 112px; }
+  #foot { padding-inline: 10px; }
+  .hand button { margin: 0 -4px; }
+}
+@media (prefers-reduced-motion: reduce) { .hand button { transition: none; } }
