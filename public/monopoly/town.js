@@ -1,12 +1,13 @@
 // Little London: the toy town standing on the board. A building for every place you can
-// buy, lined up behind its own tile, round a park where the dog dances on the bandstand.
-// Everything that never moves is baked into one mesh (one texture, colours per vertex),
-// so the whole town costs a single draw call.
+// buy (or a model of the thing itself: a taco, a telly, a train), lined up behind its own
+// tile, round a park where the dog dances on the bandstand. Everything that never moves is
+// baked into one mesh (one texture, colours per vertex); the few moving things get their own.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { SPACES, GROUPS } from '/monopoly/board.js';
 import { S, C, BOARD, tilePoint } from '/monopoly/texture.js';
+import { MODELS, bed, boat, question, train } from '/monopoly/models.js';
 import { icon, ICON_AT, INK, mix, dogReady } from '/monopoly/icons.js';
 
 const FONT = "'Bricolage Grotesque', system-ui, sans-serif";
@@ -47,11 +48,18 @@ function createAtlas() {
 /* ---------- the builder ---------- */
 
 function createBuilder(atlas) {
-  const parts = [];
+  let parts = [];
   const local = new THREE.Object3D();
   const world = new THREE.Matrix4();
   return {
     at(m) { world.copy(m); },
+    size: () => parts.length,
+    // how much room everything since part `from` takes up
+    bounds(from) {
+      const all = new THREE.Box3();
+      for (const g of parts.slice(from)) { g.computeBoundingBox(); all.union(g.boundingBox); }
+      return all;
+    },
     // o: { pos, rot, scale, tex }; colour tints the texture, or is the whole colour without one
     put(geo, colour, pos = [0, 0, 0], { rot = [0, 0, 0], scale = [1, 1, 1], tex = null } = {}) {
       const g = geo.index ? geo.toNonIndexed() : geo.clone();
@@ -64,8 +72,10 @@ function createBuilder(atlas) {
       g.clearGroups();
       parts.push(g);
     },
+    // everything put down since the last build, as one mesh
     build(material) {
       const mesh = new THREE.Mesh(mergeGeometries(parts), material);
+      parts = [];
       mesh.castShadow = mesh.receiveShadow = true;
       return mesh;
     },
@@ -124,23 +134,25 @@ function paintFront(c, H, { kind, wall, colour, i }) {
 function building(b, atlas, i, dogImg) {
   const sp = SPACES[i], k = i % 10;
   const colour = sp.kind === 'property' ? GROUPS[sp.group].colour : SLATE;
-  // two rows meet at each corner of the park, so the end buildings are small and tucked in
+  // two rows meet at each corner of the park, so the end plots are smaller: each building
+  // keeps to its own side of the corner and they stand next to each other
   const end = k === 1 ? -1 : k === 9 ? 1 : 0;
-  const w = end ? 0.52 : 0.82, d = end ? 0.36 : 0.5;
-  const [px, py] = tilePoint(i, end * -38, -C / 2 - (end ? 52 : 92));
+  const w = end ? 0.44 : 0.76, d = end ? 0.26 : 0.5;
+  const [px, py] = tilePoint(i, end * 37, -C / 2 - (end ? 39 : 92));
   b.at(new THREE.Matrix4().makeRotationY(-Math.floor(i / 10) * Math.PI / 2).setPosition(X(px), 0, X(py)));
 
-  if (!sp.price) { tree(b, -0.2, 0, 0.9, i); tree(b, 0.22, 0.08, 0.7, i + 1); return null; }
-  const [h, kind] = LOOKS[i] || (sp.kind === 'station' ? [0.4, 'station'] : [0.46 + ((i * 7) % 4) * 0.05, 'shop']);
+  if (MODELS[i]) return MODELS[i](b, atlas, colour);
+  if (!sp.price) return;
+  const [h, kind] = LOOKS[i] || [0.46 + ((i * 7) % 4) * 0.05, 'shop'];
 
   if (kind === 'dome') {
-    b.put(new THREE.SphereGeometry(0.42, 32, 12, 0, Math.PI * 2, 0, Math.PI / 2), '#fdfdf8', [0, 0, -0.04], { scale: [1, 0.6, 0.8] });
+    b.put(new THREE.SphereGeometry(0.4, 32, 12, 0, Math.PI * 2, 0, Math.PI / 2), '#fdfdf8', [0, 0, -0.04], { scale: [1, 0.6, 0.8] });
     for (let n = 0; n < 8; n++) {
       const a = n * Math.PI / 4;
       b.put(new THREE.CylinderGeometry(0.014, 0.014, 0.44, 6), '#ffc93c', [Math.cos(a) * 0.28, 0.27, Math.sin(a) * 0.22 - 0.04], { rot: [Math.sin(a) * 0.35, 0, -Math.cos(a) * 0.35] });
     }
     b.put(box, colour, [0, 0.08, 0.3], { scale: [0.3, 0.16, 0.12] });
-    return { px, py, w, d, h: 0.3 };
+    return;
   }
 
   const wall = WALLS[i % 7];
@@ -152,31 +164,33 @@ function building(b, atlas, i, dogImg) {
 
   const brick = '#b5563c', lead = '#6b6f86';
   if (kind === 'house') {
-    b.put(gable, brick, [0, h, 0], { scale: [w * 1.1, 0.24, d * 1.1] });
+    b.put(gable, brick, [0, h, 0], { scale: [w * 1.05, 0.24, d * 1.08] });
     b.put(box, brick, [w * 0.27, h + 0.18, -0.08], { scale: [0.09, 0.2, 0.09] });
   } else if (kind === 'church') {
     b.put(gable, lead, [0, h, 0], { scale: [w * 1.06, 0.2, d * 1.06] });
-    b.put(box, wall, [-w * 0.28, 0.36, 0.06], { scale: [0.17, 0.72, 0.17] });
-    b.put(new THREE.ConeGeometry(0.14, 0.38, 4), lead, [-w * 0.28, 0.91, 0.06], { rot: [0, Math.PI / 4, 0] });
+    b.put(box, wall, [-w * 0.3, 0.36, 0.04], { scale: [0.15, 0.72, 0.15] });
+    b.put(new THREE.ConeGeometry(0.12, 0.38, 4), lead, [-w * 0.3, 0.91, 0.04], { rot: [0, Math.PI / 4, 0] });
   } else if (kind === 'theatre') b.put(gable, '#fff4dd', [0, h, 0], { scale: [w, 0.16, d] });
-  else if (kind === 'station') b.put(new THREE.CylinderGeometry(0.5, 0.5, 1, 24, 1, false, Math.PI / 2, Math.PI), '#3c66c9', [0, h, 0], { rot: [-Math.PI / 2, 0, 0], scale: [w, d, 0.42] });
   else b.put(box, kind === 'flats' ? '#3c66c9' : colour, [0, h + 0.025, 0], { scale: [w * 1.04, 0.05, d * 1.06] });
 
-  if (kind === 'shop' || kind === 'station' || kind === 'theatre') {
+  if (kind === 'shop' || kind === 'theatre') {
     const stripes = atlas.add(128, 24, 1, (c) => { for (let n = 0; n < 8; n++) { c.fillStyle = n % 2 ? '#fff' : colour; c.fillRect(n * 16, 0, 16, 24); } });
-    b.put(box, '#ffffff', [0, 0.25, d / 2 + 0.06], { scale: [w * 0.98, 0.02, 0.17], rot: [0.5, 0, 0], tex: stripes });
+    const out = end ? 0.1 : 0.17; // the corner shops have shorter awnings
+    b.put(box, '#ffffff', [0, 0.25, d / 2 + out * 0.35], { scale: [w * 0.98, 0.02, out], rot: [0.5, 0, 0], tex: stripes });
     // a round sign with the place's picture, readable from both sides
     const sign = atlas.add(128, 128, 1, (c) => {
       c.fillStyle = '#fffaf0'; c.fillRect(0, 0, 128, 128);
       c.strokeStyle = colour; c.lineWidth = 9; c.beginPath(); c.arc(64, 64, 59, 0, 7); c.stroke();
       icon(c, ICON_AT[i], 64, 64, 76, { a: colour, b: mix(colour, '#ffffff', 0.4), c: '#ffffff', k: INK, line: INK, lw: 5, dogImg });
     });
-    const r = end ? 0.16 : 0.19, y = h + 0.16;
+    const r = end ? 0.14 : 0.19, y = h + 0.16;
     b.put(disc, '#ffffff', [0, y, d / 2 - 0.06], { scale: [r, r, 1], tex: sign });
     b.put(disc, '#ffffff', [0, y, d / 2 - 0.08], { scale: [r, r, 1], rot: [0, Math.PI, 0], tex: sign });
   }
-  return { px, py, w, d, h };
 }
+
+// the middle of the plot behind a tile
+const plot = (i) => { const [x, y] = tilePoint(i, 0, -C / 2 - 92); return new THREE.Vector3(X(x), 0, X(y)); };
 
 /* ---------- the park ---------- */
 
@@ -207,8 +221,6 @@ function park(b, atlas) {
     b.put(box, '#f6e3c5', [X(1290), y, z], { scale: [0.4, 0.05, 0.15], rot: [a * 0.7, 0, 0] });
     for (const s of [-1, 1]) b.put(box, '#e9a98b', [X(1290) + s * 0.2, y + 0.05, z], { scale: [0.05, 0.17, 0.15], rot: [a * 0.7, 0, 0] });
   }
-  b.put(box, '#ea4f47', [X(700), 0.05, X(718)], { scale: [0.34, 0.09, 0.15] }); // a boat on the river
-  b.put(box, '#ffffff', [X(690), 0.14, X(718)], { scale: [0.14, 0.09, 0.1] });
   // the two packs of cards, lying on the grass
   for (const [x, y, rot, chance] of [[610, 570, 0.25, true], [1440, 1225, -0.25, false]]) {
     const face = atlas.add(150, 98, 2, (c, w, h) => paintDeck(c, w, h, chance));
@@ -255,15 +267,19 @@ export async function createTown(renderer) {
   const hits = [];
   for (let i = 1; i < 40; i++) {
     if (i % 10 === 0) continue;
-    const at = building(b, atlas, i, img);
-    if (!at) continue;
-    const turned = Math.floor(i / 10) % 2;
-    const hit = new THREE.Mesh(new THREE.BoxGeometry(turned ? at.d : at.w, at.h + 0.2, turned ? at.w : at.d));
-    hit.position.set(X(at.px), (at.h + 0.2) / 2, X(at.py));
+    const from = b.size();
+    building(b, atlas, i, img);
+    const room = b.size() > from ? b.bounds(from) : new THREE.Box3().setFromCenterAndSize(plot(i).setY(0.35), new THREE.Vector3(0.5, 0.7, 0.5));
+    const size = room.getSize(new THREE.Vector3());
+    const hit = new THREE.Mesh(new THREE.BoxGeometry(size.x, size.y, size.z));
+    room.getCenter(hit.position);
     hit.updateMatrixWorld();
     hit.userData.space = i;
     hits.push(hit); // only for raycasting: never added to the scene
   }
+  // a proper bed on the Go to bed corner, turned to match the writing
+  b.at(new THREE.Matrix4().makeRotationY(-Math.PI * 5 / 4).setPosition(X(S - C / 2 - 26), 0.004, X(C / 2 + 26)));
+  bed(b);
   park(b, atlas);
   // the ground the board stands on: turf, then earth
   b.at(new THREE.Matrix4());
@@ -277,7 +293,38 @@ export async function createTown(renderer) {
   const map = new THREE.CanvasTexture(atlas.canvas);
   map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-  town.add(b.build(new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: 0.82 })));
+  const paint = new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: 0.82 });
+  town.add(b.build(paint));
+
+  // the things that move
+  b.at(new THREE.Matrix4());
+  const movers = [];
+  const mover = (x, y, z, turn, move) => {
+    const mesh = b.build(paint);
+    mesh.position.set(x, y, z); mesh.rotation.y = turn;
+    town.add(mesh);
+    movers.push((camera, t) => move(mesh, t, camera));
+  };
+  SPACES.forEach((sp, i) => {
+    const at = plot(i), turn = -Math.floor(i / 10) * Math.PI / 2;
+    if (sp.kind === 'station') { // shunting up and down its own bit of track
+      train(b, i);
+      const along = new THREE.Vector3(Math.cos(turn), 0, -Math.sin(turn)), home = new THREE.Vector3();
+      const out = new THREE.Vector3(Math.sin(turn), 0, Math.cos(turn)).multiplyScalar(0.1);
+      mover(at.x, 0, at.z, turn, (m, t) => m.position.copy(home.copy(at).add(out)).addScaledVector(along, Math.sin(t * 0.7 + i) * 0.055));
+    } else if (sp.kind === 'chance') { // bounces, squashing as it lands, and faces whoever's watching
+      question(b);
+      mover(at.x, 0, at.z, 0, (m, t, camera) => {
+        const up = Math.abs(Math.sin(t * 2.6 + i)), squash = Math.max(0, 1 - up * 5) * 0.16;
+        m.position.y = up * 0.24;
+        m.scale.set(1 + squash, 1 - squash, 1 + squash);
+        if (camera) m.rotation.y = Math.atan2(camera.position.x - at.x, camera.position.z - at.z);
+      });
+    }
+  });
+  boat(b);
+  mover(X(745), 0.012, X(732), -0.1, (m, t) => { m.position.y = 0.012 + Math.sin(t * 1.4) * 0.008; m.rotation.z = Math.sin(t * 1.1) * 0.025; });
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
   // a soft shadow under the board; it can't be seen from below
   const shade = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.ShadowMaterial({ opacity: 0.16, color: 0x1d4b66 }));
@@ -286,6 +333,6 @@ export async function createTown(renderer) {
 
   const dog = img && dancingDog(img);
   if (dog) town.add(dog);
-  town.userData = { hits, update: (camera, t) => dog && dog.userData.update(camera, t, 50) };
+  town.userData = { hits, update: (camera, t) => { if (dog) dog.userData.update(camera, t, 50); for (const m of movers) m(camera, calm.matches ? 0 : t); } };
   return town;
 }

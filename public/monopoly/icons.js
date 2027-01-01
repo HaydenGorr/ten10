@@ -12,7 +12,7 @@ export const ICONS={
  trolley:[['M26 28h62l-9 34h-45z','a'],['M8 16h14l14 58h42M44 28l3 34M58 28v34M73 28l-4 34M31 45h53','n'],[o(42,84,6)+o(72,84,6),'k']],
  taco:[['M20 46c6-12 14-6 18-14c8 6 14-2 22 4c6-2 16 2 20 12z','b'],[o(38,38,6)+o(62,39,6),'c'],['M8 74c0-26 18-40 42-40s42 14 42 40c0 5-84 5-84 0z','a'],['M26 62l4-4M44 54l5 2M62 60l5-3M50 68l6 1','n']],
  cocktail:[['M16 26h68l-34 36z','c'],['M25 35h50l-25 27z','a'],['M50 62v24M32 88h36','n'],[o(76,24,12),'b'],['M42 40l18-30','n']],
- chilli:[['M34 26c26-8 46 8 44 30c-2 20-28 34-60 30c24-6 30-14 28-26c-2-14-16-14-12-34z','a'],['M30 30c4-8 20-10 28-4c-2-12-10-14-18-18l-4 5c4 4 4 6 3 9c-5 1-8 4-9 8z','b'],['M62 42c6 8 4 18-4 26','n']],
+ burrito:[['M34 20c2-14 30-14 32 0l4 26h-40z','a'],['M36 20c4-8 24-8 28 0c-4 7-24 7-28 0z','b'],['M26 44l10 5l9-6l9 6l10-6l10 4l-6 40c-2 8-34 8-36 0z','c'],['M40 60l-2 22M52 56v30M62 60l-1 20','n']],
  mews:[['M12 40l38-26l38 26v48h-76z','a'],['M6 42l44-32l44 32','n'],['M20 88v-28c0-10 26-10 26 0v28z','b'],['M33 52v36','n'],['M58 58h20v30h-20z','c'],['M42 30h16v12h-16z','c']],
  townhouse:[['M26 24h48v66h-48z','a'],['M20 24l30-16l30 16z','b'],[b(33,32,11,13)+b(56,32,11,13)+b(33,52,11,13)+b(56,52,11,13),'c'],['M42 90v-14c0-8 16-8 16 0v14z','k']],
  vase:[['M38 12h24v8c0 10 20 16 20 38c0 18-12 30-32 30s-32-12-32-30c0-22 20-28 20-38z','a'],['M19 52c10 8 20-8 31 0s21 8 31 0M21 68c10 7 19-7 29 0s19 7 29 0M34 12h32','n']],
@@ -35,7 +35,7 @@ export const ICONS={
  moon:[['M64 12c-24 2-40 20-38 42s24 38 48 30c-32-8-38-52-10-72z','a'],['M62 34h14l-14 16h14M80 16h9l-9 11h9','n']],
  paw:[[o(22,44,10)+o(40,26,11)+o(62,26,11)+o(80,44,10),'a'],['M51 44c16 0 28 20 24 32c-4 10-14 6-24 6s-20 4-24-6c-4-12 8-32 24-32z','a']],
 };
-export const ICON_AT={0:'paw',1:'cookie',2:'chest',3:'cupcake',4:'aerial',5:'train',6:'swirl',7:'question',8:'croissant',9:'cup',10:'bed',11:'basket',12:'scooter',13:'tag',14:'trolley',15:'train',16:'taco',17:'chest',18:'cocktail',19:'chilli',20:'car',21:'dog',22:'question',23:'mews',24:'townhouse',25:'train',26:'vase',27:'glasses',28:'tv',29:'church',30:'moon',31:'mic',32:'curtain',33:'chest',34:'dome',35:'train',36:'question',37:'heartHouse',38:'tap',39:'flats'};
+export const ICON_AT={0:'paw',1:'cookie',2:'chest',3:'cupcake',4:'aerial',5:'train',6:'swirl',7:'question',8:'croissant',9:'cup',10:'bed',11:'basket',12:'scooter',13:'tag',14:'trolley',15:'train',16:'taco',17:'chest',18:'cocktail',19:'burrito',20:'car',21:'dog',22:'question',23:'mews',24:'townhouse',25:'train',26:'vase',27:'glasses',28:'tv',29:'church',30:'moon',31:'mic',32:'curtain',33:'chest',34:'dome',35:'train',36:'question',37:'heartHouse',38:'tap',39:'flats'};
 // Draws an icon centred on (cx, cy). p: fills { a, b, c, k }, outline colour `line` (or none) and width `lw`.
 export function icon(ctx, name, cx, cy, s, p) {
   if (name === 'dog') { if (p.dogImg) ctx.drawImage(p.dogImg, 0, 256, 256, 256, cx - s * 0.56, cy - s * 0.56, s * 1.12, s * 1.12); return; }
