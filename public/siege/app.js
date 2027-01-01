@@ -1,22 +1,24 @@
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { createField, laneX } from '/siege/field.js';
 import { cardCanvas, backCanvas } from '/siege/cards.js';
 
 // LAYOUT MOCKUP: a made-up mid-game position with no rules behind it yet.
-const HAND = ['ember 6', 'peat 7', 'honey 9', 'tide 7', 'plum 3', 'moss 8'];
-// one entry per border stone: my cards, their cards, and who has claimed it
+// ?view=defender sits you on the other side of the wall; ?oil=0..1 freezes the pour at that point.
+const q = new URLSearchParams(location.search), defending = q.get('view') === 'defender', TALL = innerWidth / innerHeight < .8;
+// as the attacker sees it, left to right
 const LANES = [
-  ['ember 7,ember 8', 'honey 5,moss 5'],
-  ['plum 4,plum 5,plum 6', 'tide 9,tide 2,tide 6', 'me'],
-  ['tide 8', 'peat 4'],
-  ['', 'ember 9'],
-  ['honey 1,moss 3,ember 2', 'peat 9,plum 9,moss 9', 'foe'],
-  ['honey 8,peat 8', 'ember 3,moss 4'],
-  ['moss 7', ''],
-  ['tide 3,tide 4,tide 5', 'plum 2,honey 2,ember 1', 'me'],
-  ['', 'plum 8'],
-].map(([me, foe, won]) => ({ me: me ? me.split(',') : [], foe: foe ? foe.split(',') : [], won }));
-const deck = 54 - 12 - LANES.reduce((n, l) => n + l.me.length + l.foe.length, 0);
+  { slots: 3, rule: 'sum', attack: 'ember 7,ember 8', defend: 'honey 9,moss 9,tide 9' },
+  { slots: 4, attack: 'tide 9,tide 10,plum 8', defend: 'ember 5,ember 6' },
+  { slots: 3, attack: 'moss 6', defend: 'plum 10,plum 2' },
+  { slots: 2, kind: 'gate', attack: 'honey 11', defend: '' },
+  { slots: 3, attack: 'plum 4,plum 5,plum 6', defend: 'moss 10,honey 10' },
+  { slots: 4, attack: 'ember 3', defend: 'tide 1,moss 2,honey 3,ember 4' },
+  { slots: 3, rule: 'run', broken: true, attack: 'honey 5,tide 6', defend: 'plum 7' },
+].map((l) => ({ ...l, attack: l.attack.split(',').filter(Boolean), defend: l.defend.split(',').filter(Boolean) }));
+const seat = (i) => (defending ? 6 - i : i); // the defender looks from the other side, so left and right swap
+if (defending) LANES.reverse();
+const HAND = defending ? ['tide 8', 'honey 0', 'moss 11', 'ember 10', 'plum 9', 'honey 4'] : ['ember 9', 'honey 8', 'tide 11', 'moss 5', 'plum 0', 'ember 2'];
 let picked = 0;
 
 const $ = (id) => document.getElementById(id);
@@ -39,12 +41,13 @@ sun.position.set(-6, 11, 5); sun.castShadow = true; sun.shadow.mapSize.set(2048,
 Object.assign(sun.shadow.camera, { left: -11, right: 11, top: 9, bottom: -9, far: 40 });
 scene.add(sun, new THREE.HemisphereLight(0xfdf6ff, 0x9aa06a, 1.75));
 
-const TALL = innerWidth / innerHeight < .8;
-const field = createField(LANES.map((l) => l.won), TALL ? [4.3, .42, -7.4] : null);
+// something for the oil to reflect
+const shine = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment()).texture;
+const field = createField(LANES, { shine, pots: [2, 4].map(seat), oil: { lane: seat(4), toMe: !defending }, dogAt: TALL ? [4, .42, -7.9] : null });
 scene.add(field.group);
 
 /* ---------- cards on the table ---------- */
-const CW = TALL ? 1.2 : 1.12, CH = CW * 1.4, STEP = TALL ? 1.25 : .62, FRONT = 1.14, BACK = 1.5;
+const CW = 1.13, CH = CW * 1.4, STEP = TALL ? 1.08 : .52, FRONT = 1.16, BACK = 1.42;
 const cardGeo = (() => {
   const r = .1, w = CW / 2, h = CH / 2, s = new THREE.Shape();
   s.moveTo(-w + r, -h); s.lineTo(w - r, -h); s.quadraticCurveTo(w, -h, w, -h + r); s.lineTo(w, h - r); s.quadraticCurveTo(w, h, w - r, h); s.lineTo(-w + r, h); s.quadraticCurveTo(-w, h, -w, h - r); s.lineTo(-w, -h + r); s.quadraticCurveTo(-w, -h, -w + r, -h);
@@ -59,16 +62,16 @@ const slotCanvas = Object.assign(document.createElement('canvas'), { width: 300,
 { const x = slotCanvas.getContext('2d'); x.fillStyle = 'rgba(92,74,34,.2)'; x.beginPath(); x.roundRect(6, 6, 288, 408, 26); x.fill(); x.strokeStyle = 'rgba(255,250,228,.95)'; x.lineWidth = 7; x.setLineDash([26, 18]); x.stroke(); }
 const slotMat = new THREE.MeshBasicMaterial({ map: texOf(slotCanvas), transparent: true, depthWrite: false });
 LANES.forEach((l, i) => {
-  for (let k = 2; k >= 0; k--) for (const [s, near] of [['me', FRONT], ['foe', BACK]]) {
-    const c = l[s][k], m = c ? card(c) : new THREE.Mesh(cardGeo, slotMat), up = s === 'me' ? k : 3 - k;
-    // the first card sits by the stone; later ones step away from it, top edges always showing
-    m.position.set(laneX(i), c ? .03 + up * .022 : .012 + k * .002, (s === 'me' ? 1 : -1) * (near + CH / 2 + k * STEP)); m.renderOrder = up; scene.add(m);
+  const near = defending ? l.defend : l.attack, far = defending ? l.attack : l.defend;
+  for (let k = l.slots - 1; k >= 0; k--) for (const [c, s, gap, up] of [[near[k], 1, FRONT, k], [far[k], -1, BACK, 4 - k]]) {
+    // the first card sits against the wall; later ones step away from it, top edges always showing
+    const m = c ? card(c) : new THREE.Mesh(cardGeo, slotMat); m.position.set(laneX(i), c ? .03 + up * .022 : .012 + k * .002, s * (gap + CH / 2 + k * STEP)); m.renderOrder = up; scene.add(m);
   }
 });
 
-/* ---------- camera: fit the cards between the header and the hand ---------- */
+/* ---------- camera: fit the lanes between the header and the hand ---------- */
 const camera = new THREE.PerspectiveCamera(30, 1, .5, 120);
-const SIDE = TALL ? 5.75 : 5.85, EDGE = TALL ? 5.8 : 6.6, DEEP = CH + STEP * 2, must = [[-SIDE, 0, FRONT + DEEP], [SIDE, 0, FRONT + DEEP], [-EDGE, 1, 0], [EDGE, 1.9, 0], [-SIDE, 0, -BACK - DEEP], [SIDE, 0, -BACK - DEEP]].map((p) => new THREE.Vector3(...p));
+const EDGE = TALL ? 5.3 : 6, DEEP = CH + STEP * 3, must = [[-5.3, 0, FRONT + DEEP], [5.3, 0, FRONT + DEEP], [-EDGE, 1.5, 0], [EDGE, 2.2, 0], [-5.3, 0, -BACK - DEEP], [5.3, 0, -BACK - DEEP]].map((p) => new THREE.Vector3(...p));
 let sway = 0;
 function fit() {
   const w = stage.clientWidth, h = stage.clientHeight; if (!w || !h) return;
@@ -96,9 +99,14 @@ stage.addEventListener('pointercancel', () => { drag = null; });
 /* ---------- panels ---------- */
 const back = `url(${backCanvas().toDataURL()})`;
 const who = (n, c, text) => `<span class="avatar" style="--c:${c}">${n[0]}</span><span><b>${n}</b><small>${text}</small></span>`;
-$('foe').innerHTML = who('Rachel', '#c93c7e', '1 stone, 6 cards');
-$('me').innerHTML = who('Hayden', '#7450c9', '2 stones, your turn');
-$('piles').innerHTML = `<div class="pile"><i style="background-image:${back}"></i><span><b>${deck}</b><small>Deck</small></span></div>`;
+const seats = { attacker: ['Hayden', '#7450c9', 'Attacking, 1 of 4 broken'], defender: ['Rachel', '#c93c7e', 'Defending, 2 oil left'] };
+$('foe').innerHTML = who(...seats[defending ? 'attacker' : 'defender']);
+$('me').innerHTML = who(...seats[defending ? 'defender' : 'attacker']);
+$('swap').textContent = defending ? 'See attacker' : 'See defender'; $('swap').href = defending ? '/siege/' : '/siege/?view=defender';
+$('acts').innerHTML = defending ? '<button id="pour" class="btn hot" type="button">Pour oil</button>' : '<button class="btn" type="button">Retreat</button><button class="btn hot" type="button">Break wall</button>';
+let poured = null; // seconds since the pour began
+if (defending) $('pour').onclick = () => { poured = 0; };
+$('piles').innerHTML = `<div class="pile"><i style="background-image:${back}"></i><span><b>21</b><small>Deck</small></span></div><div class="pile"><i style="background-image:url(${face('moss 8').toDataURL()})"></i><span><b>7</b><small>Discards</small></span></div>`;
 function hand() {
   $('hand').replaceChildren(...HAND.map((s, k) => {
     const b = document.createElement('button'), o = k - 2.5; b.type = 'button'; b.setAttribute('aria-label', s); b.setAttribute('aria-pressed', k === picked);
@@ -109,7 +117,11 @@ hand(); fit();
 
 /* ---------- loop ---------- */
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+if (q.has('oil')) field.setOil(Number(q.get('oil')));
+let last = 0;
 renderer.setAnimationLoop((ms) => {
+  const dt = Math.min(.1, (ms - last) / 1000); last = ms;
+  if (poured !== null) { poured += dt; field.setOil(Math.min(1, poured / 1.6)); if (poured > 4) { poured = null; field.setOil(0); } }
   if (!calm) field.tick(ms / 1000);
   renderer.render(scene, camera);
   window.ready = (window.ready || 0) + 1;
