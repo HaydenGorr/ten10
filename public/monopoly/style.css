@@ -341,6 +341,12 @@ button.tchip.on::after { content: '✓'; position: absolute; top: -7px; right: -
 .skill input::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 24px; margin-top: -8px; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgba(0,0,0,.4); }
 .skill input::-moz-range-thumb { width: 24px; height: 24px; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgba(0,0,0,.4); }
 
+/* what the bots did in their turn */
+.recap { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); max-height: 96px; overflow-y: auto; font-size: 13px; line-height: 1.35; color: var(--muted); }
+.recap small { display: block; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; opacity: .8; }
+.recap p { margin: 2px 0 0; }
+.recap b { color: var(--text); }
+
 /* three to five players: smaller cards, everyone in one row on a phone */
 .player[data-id^="bot-"] .avatar { background-color: #fff; }
 @media not all and (min-width: 900px) and (min-aspect-ratio: 1/1) {

@@ -132,14 +132,57 @@ function table(opts) {
   const first = new Set(Array.from({ length: 200 }, () => drawNames()['bot-1']));
   assert.deepStrictEqual([...first].sort(), [...BOT_NAMES].sort(), 'any name can come up first');
 
-  // ---- pacing ----
-  const before = { players: [{ id: 'bot-1', pos: 0 }] };
-  const roll = [{ type: 'rolled', player: 'bot-1', dice: [3, 4] }, { type: 'moved', player: 'bot-1', to: 7 }];
-  const none = { peopleOnline: ['player-hayden'] };
-  assert.ok(pause(before, roll, none) >= 500 + 7 * 200, 'the piece has landed before the next move');
-  assert.ok(pause(before, [...roll, { type: 'card', player: 'bot-1' }], none) > pause(before, roll, none) + 2000, 'time to read a card');
-  assert.ok(pause(before, [{ type: 'tradeProposed', to: 'player-hayden' }], none) >= 15000, 'time to answer an offer');
-  assert.ok(pause(before, [{ type: 'tradeProposed', to: 'player-rachel' }], none) < 5000, 'no waiting for someone who is away');
+  // ---- the bots' turns are one step, and people sit together ----
+  {
+    const seated = Array.from({ length: 20 }, (_, seed) => engine.createGame({ seed, players: ['bot-1', 'a', 'bot-2', 'b', 'bot-3'].map((id) => ({ id, kind: id.length > 1 ? 'bot' : 'human' })) }));
+    for (const g of seated) assert.deepStrictEqual(g.players.map((p) => p.kind), ['human', 'human', 'bot', 'bot', 'bot']);
+    assert.ok(new Set(seated.map((g) => g.players.map((p) => p.id).join())).size > 5, 'still shuffled among themselves');
+
+    // these bots buy everything, so nothing ever goes to auction
+    const brain = (g, id) => (g.phase === 'buy' && g.players[g.current].id === id ? { type: 'buy' } : safeAction(g, id));
+    const { join } = table({ brain });
+    const h = await join('player-hayden');
+    h.say({ type: 'seat', id: 'player-rachel', playing: false });
+    h.say({ type: 'bots', count: 3 });
+    h.say({ type: 'start' }); await tick();
+    for (let k = 0; k < 4 && h.last().legal.some((a) => ['roll', 'buy', 'endTurn'].includes(a.type)); k++) {
+      const a = ['endTurn', 'buy', 'roll'].map((t) => h.last().legal.find((x) => x.type === t)).find(Boolean);
+      const seen = h.got.length;
+      h.say({ type: 'act', action: a }); await tick(40);
+      if (a.type !== 'endTurn') continue;
+      const states = h.got.slice(seen).filter((m) => m.type === 'state');
+      assert.strictEqual(states.length, 2, 'one update for ending the turn, one for all the bots');
+      assert.deepStrictEqual([...new Set(states[1].events.filter((e) => e.type === 'rolled').map((e) => e.player))], ['bot-1', 'bot-2', 'bot-3']);
+      assert.strictEqual(states[1].game.players[states[1].game.current].id, 'player-hayden', 'and play is back with the person');
+      break;
+    }
+  }
+
+  // ---- an auction a person is in goes one bid at a time ----
+  {
+    const brain = (g, id) => (g.phase === 'buy' ? (g.players[g.current].id === id ? { type: 'decline' } : null)
+      : g.phase === 'auction' ? (!g.auction.active.includes(id) || g.auction.highBidder === id ? null : g.auction.highBid < 60 ? { type: 'bid', amount: g.auction.highBid + 10 } : { type: 'pass' })
+        : safeAction(g, id));
+    const { store, join } = table({ brain });
+    const h = await join('player-hayden');
+    h.say({ type: 'seat', id: 'player-rachel', playing: false });
+    h.say({ type: 'bots', count: 3 });
+    h.say({ type: 'start' });
+    await until('an auction', () => {
+      const g = store.current();
+      if (g && g.phase !== 'auction') { const a = safeAction(g, 'player-hayden'); if (a) h.say({ type: 'act', action: a }); }
+      return g && g.phase === 'auction';
+    });
+    await until('the bots to drop out', () => store.current().auction.active.filter((id) => id !== 'player-hayden').length <= 1);
+    await tick(20);
+    const bids = h.got.filter((m) => m.type === 'state' && m.events.some((e) => e.type === 'bid'));
+    assert.ok(bids.length >= 3 && bids.every((m) => m.events.length === 1), 'every bid is shown by itself');
+    assert.strictEqual(store.current().phase, 'auction', 'and the person still gets their say');
+    const inIt = store.current();
+    assert.ok(pause(inIt, [{ type: 'bid' }]) >= 800 && pause(inIt, [{ type: 'auctionStart' }]) >= 2000, 'time to think');
+    inIt.auction.active = inIt.auction.active.filter((id) => id !== 'player-hayden');
+    assert.ok(pause(inIt, [{ type: 'bid' }]) <= 300, 'no dawdling once the person is out');
+  }
   console.log('monopoly bots ok');
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });
