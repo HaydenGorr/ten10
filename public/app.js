@@ -364,7 +364,7 @@
       setTimeout(pollPresence, document.hidden ? 15000 : 4000);
     };
     app.replaceChildren(
-      h('div', { class: 'shell' },
+      h('div', { class: 'shell wide' },
         h('div', { class: 'top' },
           h('a', { class: 'brand', href: '/', 'aria-label': 'Home' }, h('span', { class: 'mark', html: ICONS.dice }), 'Games'),
           h('div', { class: 'spacer' }),
