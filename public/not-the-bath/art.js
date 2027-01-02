@@ -98,7 +98,6 @@
       ${[[36, 56], [48, 51], [60, 45], [44, 58], [56, 53]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.800" fill="${K}"/>`).join('')}${stroke('M84 18l6-8M90 28l8-3M74 12l1-8', P, 3.500)}`,
   };
   const svg = (inner, flood, cls = '') => `<svg class="${cls}" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${flood ? `<rect width="100" height="100" fill="${flood}"/>` : ''}${inner}</svg>`;
-  const paw = (c) => `<svg viewBox="0 0 40 40" aria-hidden="true"><g fill="${c}"><path d="M20 19c7 0 12 7 10 12-2 4-6 3-10 3s-8 1-10-3c-2-5 3-12 10-12z"/><ellipse cx="7" cy="18" rx="3.800" ry="5" transform="rotate(-25 7 18)"/><ellipse cx="15" cy="10" rx="4" ry="5.500"/><ellipse cx="25" cy="10" rx="4" ry="5.500"/><ellipse cx="33" cy="18" rx="3.800" ry="5" transform="rotate(25 33 18)"/></g></svg>`;
   // A sun made only of dots that shrink as they leave the middle.
   const sun = () => {
     let out = '';
@@ -111,5 +110,9 @@
   const washed = `<svg viewBox="0 0 100 100" aria-hidden="true">${tub.replace(/<path d="M62 44[\s\S]*$/, '')}
     ${face(36, 33, .72, { eyes: stroke('M-15-3l9 2M15-3l-9 2', K, 2.600), mouth: stroke('M-6 18c3-4 9-4 12 0', K, 2.200) })}
     <path d="M10 54h80l-1 6H11z" fill="${B}"/>${bubbles([[14, 48, 7], [26, 50, 7], [47, 49, 8], [59, 50, 6], [32, 11, 7], [41, 9, 6], [37, 5, 4]])}</svg>`;
-  window.ART = { DEFS, paw, sun, washed, bone: (c) => `<svg viewBox="-34 -15 68 30" aria-hidden="true">${bone(0, 0, 1, 0, c)}</svg>`, card: (id) => svg(PICTURES[id], FLOOD[CARDS[id].flood]), back: svg(`<rect width="100" height="100" fill="url(#dp)" ${over} opacity=".0"/>${bubbles([[50, 52, 20], [26, 30, 9], [76, 28, 12], [22, 74, 12], [78, 78, 8], [50, 14, 6], [50, 90, 6]])}<path d="M44 55c0-5 4-9 6-9s7 4 6 9c-1 4-11 4-12 0z" fill="${B}"/><circle cx="41.500" cy="48" r="2.400" fill="${B}"/><circle cx="47" cy="43" r="2.600" fill="${B}"/><circle cx="53.500" cy="43" r="2.600" fill="${B}"/><circle cx="58.500" cy="48" r="2.400" fill="${B}"/>`, B) };
+  const dancer = `<svg class="dancer" viewBox="0 0 100 100" aria-hidden="true"><ellipse cx="50" cy="94" rx="30" ry="4" fill="${K}"/>
+    <g class="sway">${stroke('M40 84l-3 9M60 84l3 9', W, 8)}<g class="arm">${stroke('M33 58C22 56 15 48 14 38', W, 7)}</g><g class="arm r">${stroke('M67 58c11-2 18-10 19-20', W, 7)}</g>
+    ${stroke('M68 80c9 1 14-3 15-11', W, 6)}<path d="M50 48c16 0 22 14 21 26-1 11-9 15-21 15s-20-4-21-15c-1-12 5-26 21-26z" fill="${W}"/><path d="M58 88c8-2 12-6 13-14 1-9-3-18-11-23 6 14 5 27-2 37z" fill="url(#db)" opacity=".7"/>
+    <path d="M36 52c8 5 20 5 28 0l2 6c-9 6-23 6-32 0z" fill="${P}"/><g class="head">${face(50, 31, .84, { eyes: stroke('M-15-1c2-4 7-4 9 0M6-1c2-4 7-4 9 0', K, 2.800), mouth: `<path d="M-8 13h16c0 12-16 12-16 0z" fill="${P}"/>` })}</g></g></svg>`;
+  window.ART = { DEFS, dancer, sun, washed, card: (id) => svg(PICTURES[id], FLOOD[CARDS[id].flood]), back: svg(`<rect width="100" height="100" fill="url(#dp)" ${over} opacity=".0"/>${bubbles([[50, 52, 20], [26, 30, 9], [76, 28, 12], [22, 74, 12], [78, 78, 8], [50, 14, 6], [50, 90, 6]])}<path d="M44 55c0-5 4-9 6-9s7 4 6 9c-1 4-11 4-12 0z" fill="${B}"/><circle cx="41.500" cy="48" r="2.400" fill="${B}"/><circle cx="47" cy="43" r="2.600" fill="${B}"/><circle cx="53.500" cy="43" r="2.600" fill="${B}"/><circle cx="58.500" cy="48" r="2.400" fill="${B}"/>`, B) };
 })();

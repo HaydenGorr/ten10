@@ -7,7 +7,7 @@
 // for a card by name. Cards played that way lose their own effect.
 (() => {
   const toy = (name, flood) => ({ name, flood, count: 4, toy: true, text: 'Does nothing alone. Play a pair to steal a random card.', as: 'cat card' });
-  window.CARDS = {
+  const CARDS = {
     bath: { name: 'The Bath', count: 4, flood: 'pink', as: 'Exploding Kitten', text: 'Show it at once. No Under the Bed? You’re washed, and out.' },
     bed: { name: 'Under the Bed', count: 6, flood: 'yellow', as: 'Defuse', text: 'Dodge a Bath you drew. Secretly put it back anywhere in the deck.' },
     tug: { name: 'Tug of War', count: 4, flood: 'yellow', as: 'Attack (2x)', text: 'End your turn without drawing. The other dog takes two turns.' },
@@ -22,4 +22,6 @@
     ball: toy('Tennis Ball', 'sky'),
     duck: toy('Squeaky Duck', 'pink'),
   };
+  if (typeof module === 'object') module.exports = CARDS; // the server deals from the same list
+  else window.CARDS = CARDS;
 })();
