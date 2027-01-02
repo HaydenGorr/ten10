@@ -273,7 +273,6 @@
   }
 
   /* ================= home (every game on the site) ================= */
-  // the little Battleships board drawn on its card: water, a ship, a miss and a hit
   // a corner of the board: GO plus the brown and dark-blue sites either side
   const MONO_ART = '<svg viewBox="0 0 70 70" width="70" height="70" aria-hidden="true">' +
     '<rect width="70" height="70" fill="#f6f1e4"/>' +
@@ -286,14 +285,12 @@
     '<rect x="22" y="22" width="48" height="48" fill="#efe7f9"/>' +
     '<text x="46" y="54" font-family="Arial Black,sans-serif" font-size="20" font-weight="900" fill="#e0322f" text-anchor="middle" transform="rotate(-45 46 46)">GO</text>' +
     '<circle cx="11" cy="11" r="6" fill="#8b5cf6"/><circle cx="11" cy="11" r="2.4" fill="#fff"/></svg>';
-  const BS_ART = '<svg viewBox="0 0 70 70" width="70" height="70" aria-hidden="true">' +
-    Array.from({ length: 25 }, (_, i) => {
-      const x = (i % 5) * 14, y = Math.floor(i / 5) * 14;
-      const ship = [6, 7, 8].includes(i), hit = i === 7, miss = i === 17;
-      return `<rect x="${x + 1}" y="${y + 1}" width="12" height="12" rx="3" fill="${hit ? '#7a2234' : ship ? '#8aa0b8' : '#1a4a7a'}"/>` +
-        (hit ? `<circle cx="${x + 7}" cy="${y + 7}" r="3.6" fill="#ff5d73"/>` : '') +
-        (miss ? `<circle cx="${x + 7}" cy="${y + 7}" r="1.8" fill="#cfe6fa"/>` : '');
-    }).join('') + '</svg>';
+  // a dazzle-painted battleship (the same look as public/battleships/art.js)
+  const BS_ART = '<svg viewBox="0 0 70 70" width="70" height="70" aria-hidden="true"><rect width="70" height="70" fill="#a9cdc9"/>' +
+    '<path d="M40 0H70V30z" fill="#ff5a2b"/><path d="M0 52h70v18H0z" fill="#0d5561"/><path d="M6 64l5-4 5 4M27 64l5-4 5 4M48 64l5-4 5 4" fill="none" stroke="#f6f0df" stroke-opacity=".5" stroke-width="2"/>' +
+    '<clipPath id="bs-hull"><path d="M4 36H66L57 55H9zM17 36V19h8v17zM30 36V19h8v17zM43 36V24h3V8h3v16h8v12z"/></clipPath>' +
+    '<g clip-path="url(#bs-hull)"><path d="M0 0h70v70H0z" fill="#f6f0df"/><path d="M-4 0h7l10 36-10 34h-7L6 36zM12 0h7l10 36-10 34h-7l10-34zM28 0h7l10 36-10 34h-7l10-34z" fill="#12130f"/><path d="M46 0h30v70H46l10-34z" fill="#ffc91f"/></g>' +
+    '<path d="M4 36H66L57 55H9zM17 36V19h8v17M30 36V19h8v17M43 36V24h3V8h3v16h8v12" fill="none" stroke="#12130f" stroke-width="2.5" stroke-linejoin="round"/></svg>';
 
   // the dancing dog in a sandstone window (the same drawing as public/pink-city/art.js)
   const PINK_ART = '<svg viewBox="0 0 70 70" width="70" height="70" aria-hidden="true"><rect width="70" height="70" fill="#dd6f61"/>' +
