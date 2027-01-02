@@ -390,7 +390,7 @@
           h('section', { class: 'card game' },
             h('div', { class: 'game-head' },
               h('div', { class: 'art', html: PAW_ART }),
-              h('div', {}, h('h2', {}, 'Paw de Deux'), h('p', {}, 'A quick dance duel on a picnic blanket. Catch the lead, or take their plate.'))),
+              h('div', {}, h('h2', {}, 'Paw de Deux'), h('p', {}, 'A quick dance duel in a snowy wood. Catch the lead, or take their plate.'))),
             h('div', { class: 'game-actions' }, pawStart), here.pawDeDeux)
         )
       )

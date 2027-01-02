@@ -32,7 +32,7 @@ A two-player tile game at `/doggy-paddle`, with the rules of Azul and our own na
 
 ## Paw de Deux
 
-A two-player duel at `/paw-de-deux` that plays like the board game Onitama, with our own name, art, wording and move cards. Each side has a lead and four dancers on a 5 by 5 picnic blanket. Catch the other lead, or step your own lead onto the other player's plate.
+A two-player duel at `/paw-de-deux` that plays like the board game Onitama, with our own name, art, wording and move cards. Each side has a lead and four dancers on a 5 by 5 gingham blanket in a snowy Nutcracker wood. Catch the other lead, or step your own lead onto the other player's plate.
 
 - `public/paw-de-deux/rules.js` holds the sixteen dances and works out legal steps; the page and the server share it. `lib/paw-de-deux/engine.js` plays the moves.
 - The table is `lib/table.js` (`/paw-de-deux/ws`): one standing, saved table that any two-player game can use. See the notes at the top of that file.
