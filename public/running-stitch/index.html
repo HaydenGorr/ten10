@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#24365c">
+  <title>Running Stitch</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Averia+Serif+Libre:wght@400;700&family=Pacifico&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/running-stitch/style.css">
+</head>
+<body>
+  <a class="home" href="/">‹ Games</a>
+  <h1 class="title"><canvas id="title" aria-hidden="true"></canvas><span class="sr">Running Stitch</span></h1>
+  <section class="players" id="players"></section>
+  <section class="board"><canvas id="board"></canvas><svg id="hits" viewBox="0 0 1000 1300"></svg><button type="button" id="tab"></button></section>
+  <section class="market" id="market" aria-label="Cards to take"></section>
+  <section class="journeys" id="journeys" aria-label="Your secret journeys"></section>
+  <section class="points" id="points"></section>
+  <p class="status" id="status"></p>
+  <section class="hand" id="hand" aria-label="Your cards"></section>
+  <script src="/running-stitch/map.js"></script>
+  <script src="/running-stitch/thread.js"></script>
+  <script src="/running-stitch/app.js"></script>
+</body>
+</html>
