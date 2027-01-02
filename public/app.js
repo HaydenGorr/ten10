@@ -319,6 +319,14 @@
     '<path d="M37 15L34-4l10 8 6-11 6 11 10-8-3 19z" fill="#f3b93f"/><path d="M34 70q-16 6-18 16 8 5 14 0 7 6 13 1 7 5 14 0 7 5 13-1 6 5 14 0-2-10-18-16-16 7-32 0z" fill="#f0348c"/>' +
     '<g fill="#1b1a20" stroke="none"><circle cx="41" cy="36" r="3.6"/><circle cx="59" cy="36" r="3.6"/><ellipse cx="50" cy="43" rx="4.500" ry="3.400"/></g></g></svg>';
 
+  // a stack of iced biscuits on a yellow gingham cloth
+  const CRUMB_ART = '<svg viewBox="0 0 70 70" width="70" height="70" aria-hidden="true"><rect width="70" height="70" fill="#fff6d6"/>' +
+    '<path d="M0 0h14v70H0zM28 0h14v70H28zM56 0h14v70H56z" fill="#ffc414" opacity=".6"/><path d="M0 0h70v14H0zM0 28h70v14H0zM0 56h70v14H0z" fill="#ffc414" opacity=".6"/>' +
+    '<ellipse cx="38" cy="58" rx="25" ry="7" fill="#a87400" opacity=".3"/>' +
+    [[49, '#f0428c'], [35, '#7440c9']].map(([y, c]) => `<rect x="11" y="${y}" width="48" height="6.500" rx="3.200" fill="#c98a45"/><rect x="10" y="${y - 4}" width="50" height="5" rx="2.500" fill="${c}"/><rect x="11" y="${y - 9}" width="48" height="6.500" rx="3.200" fill="#e2a455"/>`).join('') +
+    '<ellipse cx="35" cy="26" rx="24" ry="11" fill="#e2a455"/><ellipse cx="35" cy="24.500" rx="19.500" ry="8.500" fill="#7440c9"/>' +
+    '<path transform="translate(35 24.500) scale(1 .7)" d="M-6-2.500C-7-9-15-6-12 0c-3 6 5 9 6 2.500H6C7 9 15 6 12 0c3-6-5-9-6-2.500z" fill="#fffaf0"/></svg>';
+
   async function home() {
     document.title = 'Dancing Dog';
     await ensureWho();
@@ -339,10 +347,11 @@
     const pStart = h('a', { class: 'btn primary', href: '/pink-city' }, 'Play');
     const dStart = h('a', { class: 'btn primary', href: '/doggy-paddle' }, 'Play');
     const pawStart = h('a', { class: 'btn primary', href: '/paw-de-deux' }, 'Play');
+    const cStart = h('a', { class: 'btn primary', href: '/crumb-trail' }, 'Play');
     const nameLabel = h('span', { class: 'who' }, myName);
     const greet = h('h1', {}, `Hi ${myName}`);
     // a little "Rachel is here" line on each game card
-    const here = { wordle: h('div', { class: 'status', style: 'margin:8px 0 0;justify-content:flex-start' }), battleships: h('div', { class: 'status', style: 'margin:8px 0 0;justify-content:flex-start' }), monopoly: h('div', { class: 'status', style: 'margin:8px 0 0;justify-content:flex-start' }), pinkCity: h('div', { class: 'status', style: 'margin:8px 0 0;justify-content:flex-start' }), doggyPaddle: h('div', { class: 'status', style: 'margin:8px 0 0;justify-content:flex-start' }), pawDeDeux: h('div', { class: 'status', style: 'margin:8px 0 0;justify-content:flex-start' }) };
+    const here = { wordle: h('div', { class: 'status', style: 'margin:8px 0 0;justify-content:flex-start' }), battleships: h('div', { class: 'status', style: 'margin:8px 0 0;justify-content:flex-start' }), monopoly: h('div', { class: 'status', style: 'margin:8px 0 0;justify-content:flex-start' }), pinkCity: h('div', { class: 'status', style: 'margin:8px 0 0;justify-content:flex-start' }), doggyPaddle: h('div', { class: 'status', style: 'margin:8px 0 0;justify-content:flex-start' }), pawDeDeux: h('div', { class: 'status', style: 'margin:8px 0 0;justify-content:flex-start' }), crumbTrail: h('div', { class: 'status', style: 'margin:8px 0 0;justify-content:flex-start' }) };
     const pollPresence = async () => {
       if (!document.body.contains(greet)) return;
       try {
@@ -391,7 +400,12 @@
             h('div', { class: 'game-head' },
               h('div', { class: 'art', html: PAW_ART }),
               h('div', {}, h('h2', {}, 'Paw de Deux'), h('p', {}, 'A quick dance duel on a picnic blanket. Catch the lead, or take their plate.'))),
-            h('div', { class: 'game-actions' }, pawStart), here.pawDeDeux)
+            h('div', { class: 'game-actions' }, pawStart), here.pawDeDeux),
+          h('section', { class: 'card game' },
+            h('div', { class: 'game-head' },
+              h('div', { class: 'art', html: CRUMB_ART }),
+              h('div', {}, h('h2', {}, 'Crumb Trail'), h('p', {}, 'Top a stack of biscuits, then lay them out one by one. Get four of yours in a row.'))),
+            h('div', { class: 'game-actions' }, cStart), here.crumbTrail)
         )
       )
     );

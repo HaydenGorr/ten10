@@ -14,21 +14,28 @@
   </script>
 </head>
 <body>
-  <div id="stage"></div>
+  <div id="stage" aria-hidden="true"></div>
   <header>
-    <a class="btn" href="/">‹ Games</a>
+    <a class="btn" href="/" aria-label="All games">‹<span>&nbsp;Games</span></a>
     <h1>Crumb Trail</h1>
-    <button class="btn" id="view" type="button">Top view</button>
+    <div>
+      <button class="btn" id="new" type="button" aria-label="New game" hidden>New<span>&nbsp;game</span></button>
+      <button class="btn" id="help" type="button" aria-label="How to play">?</button>
+    </div>
   </header>
-  <section class="plate rival" id="R"></section>
+  <section class="plate rival" id="rival"></section>
+  <div id="cells" role="group" aria-label="The tray"></div>
   <footer>
-    <section class="plate" id="H"></section>
-    <section class="say">
-      <p id="status" aria-live="polite"></p>
-      <div id="queue"></div>
-      <button class="btn strong" id="act" type="button"></button>
+    <div class="row"><section class="plate" id="mine"></section><button class="btn" id="view" type="button">Top view</button></div>
+    <section id="say" hidden>
+      <p id="status" role="status"></p>
+      <div id="queue" aria-hidden="true"></div>
+      <button class="btn strong" id="act" type="button" hidden></button>
     </section>
   </footer>
+  <div id="modal"></div>
+  <div id="toast" role="alert" hidden></div>
+  <script src="/crumb-trail/rules.js"></script>
   <script type="module" src="/crumb-trail/app.js"></script>
 </body>
 </html>
