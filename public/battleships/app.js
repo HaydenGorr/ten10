@@ -92,6 +92,20 @@
     modal.replaceChildren(overlay);
   });
 
+  // start again at any point, once you have said you mean it
+  const newBtn = document.getElementById('new');
+  newBtn.addEventListener('click', () => {
+    const close = () => modal.replaceChildren();
+    const overlay = h('div', { class: 'overlay newgame', onmousedown: (e) => { if (e.target === overlay) close(); } },
+      h('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true' },
+        h('h2', {}, 'Start a new game?'),
+        h('p', {}, 'This one ends for both of you, and you place new fleets. Your win counts are kept.'),
+        h('div', { class: 'linkrow' },
+          h('button', { class: 'ghost', onclick: close }, 'Keep playing'),
+          h('button', { onclick: () => { send({ type: 'newGame' }); close(); } }, 'New game'))));
+    modal.replaceChildren(overlay);
+  });
+
   function makeBoard(onClick, onHover) {
     const cells = [];
     const grid = h('div', { class: 'grid' });
@@ -138,6 +152,7 @@
     ws.onmessage = (e) => {
       const m = JSON.parse(e.data);
       if (m.type === 'state') onState(m);
+      else if (m.type === 'restarted') { if (modal.querySelector('.newgame')) modal.replaceChildren(); toast(`${oppName()} started a new game`); }
       else if (m.type === 'error') {
         if (m.fatal) { fatal = true; showMessage('Can’t join this game', m.msg); }
         else toast(m.msg);
@@ -446,6 +461,7 @@
   function onState(next) {
     const prev = S;
     S = next;
+    newBtn.hidden = S.phase === 'waiting' || (S.phase === 'placing' && !S.ready[0] && !S.ready[1]); // nothing to start over yet
     let want;
     if (S.phase === 'waiting') want = 'waiting';
     else if (S.phase === 'placing') want = S.ready[0] ? 'placed' : 'placing';

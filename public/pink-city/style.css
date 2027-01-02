@@ -28,7 +28,10 @@ h1, h2, p { margin: 0; }
 .brand { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); text-decoration: none; font-weight: 700; font-size: 15px; justify-self: start; }
 .brand .mark { width: 28px; height: 28px; border-radius: 9px; background: var(--grad); color: var(--ink); display: grid; place-items: center; font-size: 22px; line-height: 1; padding-bottom: 3px; }
 .top .title { font: 400 23px/1 var(--display); color: var(--yellow); }
-.iconbtn { justify-self: end; height: 36px; padding: 0 12px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); font-weight: 600; font-size: 13px; }
+.topright { justify-self: end; display: flex; gap: 8px; }
+.topright .slim { display: none; }
+@media (max-width: 520px) { .topright .wide { display: none; } .topright .slim { display: inline; } .topright { gap: 6px; } }
+.iconbtn { white-space: nowrap; height: 36px; padding: 0 12px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); font-weight: 600; font-size: 13px; }
 .btn { border: 0; border-radius: 14px; min-height: 48px; padding: 0 22px; font-weight: 800; color: var(--ink); background: var(--grad); box-shadow: 0 6px 20px rgba(20, 4, 24, .35); }
 .btn:disabled { background: var(--panel); color: var(--muted); box-shadow: inset 0 0 0 1px var(--line); cursor: default; }
 .btn.plain { background: none; box-shadow: inset 0 0 0 1.5px var(--line); color: var(--text); }

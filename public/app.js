@@ -475,6 +475,7 @@
       ws.onmessage = (ev) => {
         let m; try { m = JSON.parse(ev.data); } catch { return; }
         if (m.type === 'state') onState(m);
+        else if (m.type === 'restarted') { if (closeNew) closeNew(); toast(`${oppName()} started a new game`); }
         else if (m.type === 'full') { full = true; renderFull(); }
         else if (m.type === 'error') {
           ui.sending = 0;
@@ -639,6 +640,21 @@
       kbEl.classList.toggle('dim', playing && !mode());
     }
 
+    /* ----- start again at any point ----- */
+    let closeNew = null; // closes the box while it is open
+    function askNew() {
+      openModal((close) => {
+        closeNew = close;
+        return [
+          h('h2', {}, 'Start a new game?'),
+          h('p', { style: 'margin:0 0 16px;color:var(--muted)' }, S.opp && S.opp.name !== 'Bot' ? 'This one ends for both of you, and you pick new words. The score is kept.' : 'This one ends and you pick a new word. The score is kept.'),
+          h('div', { class: 'row-btns' },
+            h('button', { class: 'btn', onclick: close }, 'Keep playing'),
+            h('button', { class: 'btn primary', onclick: () => { send({ type: 'newGame' }); close(); } }, 'New game')),
+        ];
+      }, { onClose: () => (closeNew = null) });
+    }
+
     /* ----- header ----- */
     function renderHeader() {
       const s = S;
@@ -649,6 +665,7 @@
           h('span', { class: 'nm' }, 'You'), h('span', { class: 'n' }, s.scores.you), h('span', { class: 'sep' }, '–'), h('span', { class: 'n' }, s.scores.opp), h('span', { class: 'nm' }, s.opp.name)));
         bits.push(h('div', { class: 'spacer' }));
       }
+      if (s && s.phase !== 'lobby') bits.push(h('button', { class: 'iconbtn', style: 'white-space:nowrap', onclick: askNew }, 'New game'));
       bits.push(h('button', { class: 'iconbtn', 'aria-label': 'Your name, word list and history', onclick: () => openProfile(() => { send({ type: 'setName', name: myName }); render(); }) }, icon('user')));
       headerEl.replaceChildren(...bits);
     }

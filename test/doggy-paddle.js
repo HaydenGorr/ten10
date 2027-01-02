@@ -207,6 +207,10 @@ for (let s = 0; s < GAMES; s++) {
     await h.say({ type: 'start' });
     assert.match(h.last().error, /already going/);
     assert.strictEqual((await open(opts)).current().seq, 1, 'the game survives a restart');
+    await r.say({ type: 'start', fresh: true });
+    assert.deepStrictEqual([h.last().game.phase, h.last().game.seq], ['play', 0], 'a new game can start mid-game');
+    assert.deepStrictEqual(h.got[h.got.length - 2], { type: 'restarted', by: 'player-rachel' });
+    assert.ok(!r.got.some((m) => m.type === 'restarted'), 'only the other player is told');
     await r.say({ type: 'quit' });
     assert.strictEqual(h.last().game, null);
   } finally {

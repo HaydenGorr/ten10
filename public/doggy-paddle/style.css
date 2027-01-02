@@ -13,7 +13,10 @@ svg { display: block; }
 .brand { display: inline-flex; align-items: center; gap: 8px; color: inherit; text-decoration: none; justify-self: start; }
 .mark { width: 30px; height: 30px; border-radius: 10px; background: var(--ink); color: var(--coping); display: grid; place-items: center; font-size: 22px; line-height: 1; padding-bottom: 3px; }
 h1 { font: 400 32px/1 var(--display); }
-.help { justify-self: end; height: 38px; padding: 0 14px; border-radius: 12px; background: var(--coping); font-size: 14px; }
+.topright { justify-self: end; display: flex; gap: 8px; }
+.topright .slim { display: none; }
+@media (max-width: 520px) { .topright .wide { display: none; } .topright .slim { display: inline; } .topright { gap: 6px; } .top { grid-template-columns: auto 1fr auto; } h1 { text-align: center; white-space: nowrap; } }
+.help { white-space: nowrap; height: 38px; padding: 0 14px; border-radius: 12px; background: var(--coping); font-size: 14px; }
 .table { display: grid; grid-template-columns: auto auto; justify-content: space-between; align-items: end; gap: 12px 40px; padding-bottom: 20px; }
 .water { position: absolute; inset: 0; width: 100%; height: 100%; }
 

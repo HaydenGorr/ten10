@@ -8,6 +8,7 @@ header { position: fixed; z-index: 2; inset: 0 0 auto; height: 72px; padding: 0 
 header a { color: inherit; text-decoration: none; display: flex; align-items: center; gap: 10px; background: #fff6e4; border-radius: 30px; padding: 5px 18px 5px 5px; }
 header b { width: 40px; height: 40px; border-radius: 50%; background: #0d3b34; color: #fff6e4; display: grid; place-items: center; font-size: 24px; line-height: 1; margin-top: -3px; }
 #help { width: 48px; height: 48px; border: 0; border-radius: 50%; background: #0d3b34; color: #fff6e4; font-size: 24px; padding-top: 5px; }
+#new { height: 48px; border: 0; border-radius: 30px; background: #fff6e4; padding: 4px 20px 0; margin-right: 12px; white-space: nowrap; }
 h1 { margin-left: auto; margin-right: 12px; font: 400 46px/1 "Grand Hotel", cursive; background: #fff6e4; border-radius: 30px; padding: 1px 20px 5px; }
 
 main { position: fixed; inset: 72px 0 0; display: grid; padding: 0 36px 28px; column-gap: 24px;
@@ -61,10 +62,16 @@ main, .who { pointer-events: none; } .side .cards, #say { pointer-events: auto; 
   #rival .cards { width: 196px; gap: 10px; }
   #mine .who small { display: none; } .who { font-size: 18px; } #mine .who { align-self: flex-start; }
   .side { gap: 13px; } .overlay.low { place-items: end center; padding: 14px; } .overlay.low .sheet { width: 100%; }
-  #help { width: 42px; height: 42px; } h1 { margin-right: 8px; }
+  #help { width: 42px; height: 42px; } #new { height: 42px; padding: 4px 14px 0; font-size: 16px; margin-right: 8px; } h1 { margin-right: 8px; }
   .cards { gap: 10px; }
   #next { flex-direction: column; align-items: stretch; align-self: end; gap: 8px; }
   #next .card { flex: none; } #next p { order: -1; font-size: 15px; padding: 8px 10px 5px; border-radius: 14px; }
   #say { font-size: 16px; padding: 11px 18px 8px; }
 }
 @media (prefers-reduced-motion: reduce) { .card { transition: none; } }
+@media (max-width: 520px) {
+  header { padding: 0 10px; } header a { padding: 5px; } header a span { display: none; }
+  h1 { margin-left: 8px; margin-right: auto; font-size: 29px; padding: 2px 14px 5px; white-space: nowrap; }
+  #new { margin-right: 6px; } #help { flex: none; }
+}
+@media (max-width: 380px) { h1 { font-size: 25px; padding: 3px 11px 5px; } #new { padding: 4px 11px 0; font-size: 15px; } }
