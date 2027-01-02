@@ -316,7 +316,7 @@
     '<g transform="translate(8 9) scale(.54)" fill="#fff" stroke="#1b1a20" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">' +
     '<path d="M66 66q16-4 20-20M34 66q-16-4-20-20" fill="none"/><path d="M50 84v18M58 84l14 10" fill="none"/><path d="M36 58q-3 20 14 22 17-2 14-22z"/>' +
     '<path d="M50 14c-18 0-26 10-26 23s9 21 26 21 26-8 26-21-8-23-26-23z"/><path d="M34 17c-13 1-20 11-20 22 0 7 6 9 10 5 5-6 5-18 10-27zM66 17c13 1 20 11 20 22 0 7-6 9-10 5-5-6-5-18-10-27z" fill="#1b1a20"/>' +
-    '<path d="M37 15L34-4l10 8 6-11 6 11 10-8-3 19z" fill="#f3b93f"/><path d="M34 70q-16 6-18 16 8 5 14 0 7 6 13 1 7 5 14 0 7 5 13-1 6 5 14 0-2-10-18-16-16 7-32 0z" fill="#6d3df0"/>' +
+    '<path d="M37 15L34-4l10 8 6-11 6 11 10-8-3 19z" fill="#f3b93f"/><path d="M34 70q-16 6-18 16 8 5 14 0 7 6 13 1 7 5 14 0 7 5 13-1 6 5 14 0-2-10-18-16-16 7-32 0z" fill="#f0348c"/>' +
     '<g fill="#1b1a20" stroke="none"><circle cx="41" cy="36" r="3.6"/><circle cx="59" cy="36" r="3.6"/><ellipse cx="50" cy="43" rx="4.500" ry="3.400"/></g></g></svg>';
 
   async function home() {

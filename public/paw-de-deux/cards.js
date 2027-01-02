@@ -22,10 +22,10 @@ const PICS = {
   mambo: `<g ${line}><path fill="none" d="M44 40v22q0 10 12 10h28q12 0 12-10V40"/><path fill="${Y}" d="M22 35h84l28-21v52l-28-21H22z"/><path fill="${R}" d="M14 32h10v16H14z"/><path fill="${W}" d="M56 20h8v16h-8zM70 20h8v16h-8zM84 20h8v16h-8z"/></g>`,
 };
 
-/** rival: turn the spots round, so they show how the dance comes at you. small: no picture. */
+/** rival: the whole card faces the other player, so its spots show how the dance comes at you. small: no picture. */
 export function cardSVG(id, { rival = false, small = false, lit = false } = {}) {
-  const dance = DANCES[id], top = small ? 50 : 146, H = top + 172, f = rival ? -1 : 1;
-  const marked = new Set(dance.spots.map(([x, y]) => `${x * f},${y * f}`));
+  const dance = DANCES[id], top = small ? 50 : 146, H = top + 172;
+  const marked = new Set(dance.spots.map(([x, y]) => `${x},${y}`));
   let dots = '';
   for (let y = 2; y >= -2; y--) for (let x = -2; x <= 2; x++) {
     const cx = 100 + x * 28, cy = top + 75 - y * 28;
@@ -36,7 +36,7 @@ export function cardSVG(id, { rival = false, small = false, lit = false } = {}) 
   let cloth = ''; // a gingham strip along the bottom, like the blanket's hem
   for (let x = 0; x < 200; x += 20) cloth += `M${x} ${H - 20}h10v20h-10z`;
   const clip = `hem-${id}-${small}`;
-  return `<svg viewBox="0 0 200 ${H}" role="img" aria-label="${dance.name}"><clipPath id="${clip}"><rect width="200" height="${H}" rx="14"/></clipPath>
+  return `<svg class="${rival ? 'turned' : ''}" viewBox="0 0 200 ${H}" role="img" aria-label="${dance.name}"><clipPath id="${clip}"><rect width="200" height="${H}" rx="14"/></clipPath>
     <g clip-path="url(#${clip})"><path fill="#fff6e4" d="M0 0h200v${H}H0z"/><g fill="#d9342b" fill-opacity=".62"><path d="${cloth}"/><path d="M0 ${H - 20}h200v10H0z"/></g></g>
     ${small ? '' : `<g transform="translate(20 16)">${PICS[id]}</g>`}
     <text x="100" y="${top - 12}" text-anchor="middle">${dance.name}</text>${dots}</svg>`;

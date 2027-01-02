@@ -22,6 +22,7 @@ main { position: fixed; inset: 72px 0 0; display: grid; padding: 0 36px 28px; co
 .cards { display: flex; gap: 14px; }
 .card { flex: 1; min-width: 0; padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; filter: drop-shadow(0 5px 0 #4d8a2b); transition: transform .18s ease-out; }
 .card svg { display: block; width: 100%; }
+.card svg.turned { transform: rotate(180deg); }
 .card text { font: 700 27px "Josefin Sans", sans-serif; fill: #0d3b34; }
 .card.on { transform: translateY(-8px); filter: drop-shadow(0 12px 7px #2c5a1299); }
 .card:focus-visible, header a:focus-visible { outline: 3px solid #0d3b34; outline-offset: 4px; border-radius: 10px; }
