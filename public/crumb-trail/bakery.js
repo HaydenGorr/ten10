@@ -108,6 +108,27 @@ function tea() {
   return g;
 }
 
+/** A sprinkle of crumbs along the last trail. lay() takes the places it visited. */
+export function crumbs() {
+  const most = 240, m = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(.05), baked, most), at = new THREE.Matrix4();
+  m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.count = 0;
+  let laid = '';
+  m.userData.lay = (path) => {
+    if (path.join() === laid) return;
+    laid = path.join(); m.count = 0;
+    for (let i = 1; i < path.length; i++) {
+      const [x0, z0] = cellPos(path[i - 1]), [x1, z1] = cellPos(path[i]);
+      for (let k = 0; k < 10 && m.count < most; k++) {
+        const t = range(.3, .7), s = range(.6, 1.5);
+        at.makeRotationY(range(0, 6)).scale(new THREE.Vector3(s, s * .7, s)).setPosition(x0 + (x1 - x0) * t + range(-.1, .1), .13, z0 + (z1 - z0) * t + range(-.1, .1));
+        m.setMatrixAt(m.count++, at);
+      }
+    }
+    m.instanceMatrix.needsUpdate = true;
+  };
+  return m;
+}
+
 export function createDog() {
   const t = new THREE.TextureLoader().load('/monopoly/dog.png'); t.colorSpace = THREE.SRGBColorSpace; t.repeat.set(1 / 5, 1 / 4);
   const m = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 2.1), new THREE.MeshStandardMaterial({ map: t, alphaTest: .5, side: THREE.DoubleSide, roughness: 1, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: .25 }));
