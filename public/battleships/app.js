@@ -475,6 +475,7 @@
 
       // game over
       overBox.hidden = !over;
+      if (over && prevS && prevS.phase !== 'over') scrollTo({ top: 0, behavior: 'smooth' }); // phones may be down at the boards
       if (over) {
         const won = S.winner === S.you;
         const rb = h('button', { onclick: () => send({ type: 'rematch' }), disabled: S.rematch[0] }, S.rematch[0] ? `Waiting for ${oppName()}…` : 'Rematch');
