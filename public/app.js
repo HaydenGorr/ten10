@@ -327,6 +327,13 @@
     '<ellipse cx="35" cy="26" rx="24" ry="11" fill="#e2a455"/><ellipse cx="35" cy="24.500" rx="19.500" ry="8.500" fill="#7440c9"/>' +
     '<path transform="translate(35 24.500) scale(1 .7)" d="M-6-2.500C-7-9-15-6-12 0c-3 6 5 9 6 2.500H6C7 9 15 6 12 0c3-6-5-9-6-2.500z" fill="#fffaf0"/></svg>';
 
+  // a bubble bath with a duck in it (the same look as public/not-the-bath/art.js)
+  const BATH_ART = '<svg viewBox="0 0 100 100" width="70" height="70" aria-hidden="true"><rect width="100" height="100" fill="#ff4f86"/>' +
+    '<path d="M84 52V20c0-10-16-11-17-1" fill="none" stroke="#2f55e6" stroke-width="5"/><path d="M57 19h20l4 8H53z" fill="#2f55e6"/><path d="M58 32l-1 8M66 32v8M75 32l1 8" stroke="#fff" stroke-width="2.500"/>' +
+    '<path d="M18 88c-7 1-9 8-3 9 6 0 9-5 10-11zM82 88c7 1 9 8 3 9-6 0-9-5-10-11z" fill="#ffe02e"/><path d="M10 54h80c0 23-8 36-22 36H32C18 90 10 77 10 54z" fill="#fff"/><path d="M52 90h16c14 0 22-13 22-36H74c0 18-7 30-22 36z" fill="#bccaff"/>' +
+    '<rect x="5" y="49" width="90" height="8" rx="4" fill="#2f55e6"/><g fill="#fff"><circle cx="20" cy="43" r="8"/><circle cx="33" cy="40" r="10"/><circle cx="47" cy="45" r="7"/><circle cx="13" cy="28" r="4"/><circle cx="26" cy="20" r="5"/></g>' +
+    '<path d="M62 46c2-6 7-6 8-3 5-1 9 1 8 5-1 4-14 4-16-2z" fill="#ffe02e"/><circle cx="64" cy="40" r="5" fill="#ffe02e"/><path d="M59 40l-6 1 6 2z" fill="#21186f"/></svg>';
+
   async function home() {
     document.title = 'Dancing Dog';
     await ensureWho();
@@ -348,10 +355,11 @@
     const dStart = h('a', { class: 'btn primary', href: '/doggy-paddle' }, 'Play');
     const pawStart = h('a', { class: 'btn primary', href: '/paw-de-deux' }, 'Play');
     const cStart = h('a', { class: 'btn primary', href: '/crumb-trail' }, 'Play');
+    const bathStart = h('a', { class: 'btn primary', href: '/not-the-bath' }, 'Play');
     const nameLabel = h('span', { class: 'who' }, myName);
     const greet = h('h1', {}, `Hi ${myName}`);
     // a little "Rachel is here" line on each game card
-    const here = { wordle: h('div', { class: 'status', style: 'margin:8px 0 0;justify-content:flex-start' }), battleships: h('div', { class: 'status', style: 'margin:8px 0 0;justify-content:flex-start' }), monopoly: h('div', { class: 'status', style: 'margin:8px 0 0;justify-content:flex-start' }), pinkCity: h('div', { class: 'status', style: 'margin:8px 0 0;justify-content:flex-start' }), doggyPaddle: h('div', { class: 'status', style: 'margin:8px 0 0;justify-content:flex-start' }), pawDeDeux: h('div', { class: 'status', style: 'margin:8px 0 0;justify-content:flex-start' }), crumbTrail: h('div', { class: 'status', style: 'margin:8px 0 0;justify-content:flex-start' }) };
+    const here = { wordle: h('div', { class: 'status', style: 'margin:8px 0 0;justify-content:flex-start' }), battleships: h('div', { class: 'status', style: 'margin:8px 0 0;justify-content:flex-start' }), monopoly: h('div', { class: 'status', style: 'margin:8px 0 0;justify-content:flex-start' }), pinkCity: h('div', { class: 'status', style: 'margin:8px 0 0;justify-content:flex-start' }), doggyPaddle: h('div', { class: 'status', style: 'margin:8px 0 0;justify-content:flex-start' }), pawDeDeux: h('div', { class: 'status', style: 'margin:8px 0 0;justify-content:flex-start' }), crumbTrail: h('div', { class: 'status', style: 'margin:8px 0 0;justify-content:flex-start' }), notTheBath: h('div', { class: 'status', style: 'margin:8px 0 0;justify-content:flex-start' }) };
     const pollPresence = async () => {
       if (!document.body.contains(greet)) return;
       try {
@@ -405,7 +413,12 @@
             h('div', { class: 'game-head' },
               h('div', { class: 'art', html: CRUMB_ART }),
               h('div', {}, h('h2', {}, 'Crumb Trail'), h('p', {}, 'Top a stack of biscuits, then lay them out one by one. Get four of yours in a row.'))),
-            h('div', { class: 'game-actions' }, cStart), here.crumbTrail)
+            h('div', { class: 'game-actions' }, cStart), here.crumbTrail),
+          h('section', { class: 'card game' },
+            h('div', { class: 'game-head' },
+              h('div', { class: 'art', html: BATH_ART }),
+              h('div', {}, h('h2', {}, 'Not the Bath!'), h('p', {}, 'Draw a card and hope it isn’t the Bath. Peek, skip, steal and hide to stay dry.'))),
+            h('div', { class: 'game-actions' }, bathStart), here.notTheBath)
         )
       )
     );

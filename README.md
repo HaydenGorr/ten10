@@ -39,6 +39,15 @@ A two-player duel at `/paw-de-deux` that plays like the board game Onitama, with
 - Saved like Monopoly: Postgres table `paw_de_deux_game`, or `data/paw_de_deux-game.json`. The win count carries over between games until someone ends one early.
 - Locally, `DUELLE_GATE=off npm start`, then `/paw-de-deux/?as=player-hayden` and `/paw-de-deux/?as=player-rachel`.
 
+## Not the Bath!
+
+A two-player draw-and-dodge card game at `/not-the-bath`, with the deck and rules of the original edition of Exploding Kittens (2022 rulebook, two players) and our own names, art and wording.
+
+- `public/not-the-bath/cards.js` is the deck: how many of each card, and which published card it stands in for (`as`). The server deals from the same file. `lib/not-the-bath/engine.js` has the rules, played on the shared table in `lib/table.js` and saved as `not_the_bath`.
+- Anything a Leave It! could stop waits up to 8 seconds for the other player. It waits whether or not they hold one, so the pause gives nothing away. If they aren't on the page, whoever played the card can wait or carry on.
+- The other player's hand, the order of the deck and where the Bath was hidden are never sent to your browser.
+- The older printings' "five different cards" combo isn't in the 2022 rulebook, so it isn't here.
+
 ## Wordle
 
 A two-player Wordle duel. Each player secretly picks a word for the other, then you race to crack it.
