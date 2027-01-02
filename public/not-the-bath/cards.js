@@ -1,14 +1,25 @@
 'use strict';
-// Every card in the deck: 48 in all. `flood` is the ink behind the picture.
-window.CARDS = {
-  bath: { name: 'The Bath', count: 4, flood: 'pink', text: 'Take this and you get washed. Round over.' },
-  bed: { name: 'Under the Bed', count: 4, flood: 'yellow', text: 'Dodge a Bath you just took. Peg it back in the middle, face up.' },
-  sniff: { name: 'Big Sniff', count: 5, flood: 'sky', text: 'Look at any two cards on the line. Your paw print stays on them.' },
-  eyes: { name: 'Puppy Eyes', count: 4, flood: 'rose', text: 'Choose an end. The other dog has to take that card for you.' },
-  stay: { name: 'Good Stay', count: 4, flood: 'yellow', text: 'Sit very still. End your turn without taking a card.' },
-  zoomies: { name: 'Zoomies', count: 4, flood: 'pink', text: 'Knock the line down. Shuffle it and peg it back up face down.' },
-  sock: { name: 'Sock Thief', count: 5, flood: 'sky', text: 'Steal a card from the other dog’s hand without looking.' },
-  tug: { name: 'Tug of War', count: 4, flood: 'yellow', text: 'Swap any two cards on the line.' },
-  bury: { name: 'Bury It', count: 4, flood: 'rose', text: 'Peg a card from your hand on either end, face down.' },
-  biscuit: { name: 'Biscuit', count: 10, flood: 'sky', text: 'Stay dry to bank it. First dog to bank ten wins.' },
-};
+// The deck: 56 cards, with the same counts and effects as the original edition of Exploding
+// Kittens (2022 rulebook), in our own names and words. `as` is the card each one stands in for.
+// With two players only one Bath is used, each player is dealt one Under the Bed plus seven
+// other cards, two more Under the Beds go in the deck, and the last two stay in the box.
+// Any pair with the same name steals a random card. Any three with the same name let you ask
+// for a card by name. Cards played that way lose their own effect.
+(() => {
+  const toy = (name, flood) => ({ name, flood, count: 4, toy: true, text: 'Does nothing alone. Play a pair to steal a random card.', as: 'cat card' });
+  window.CARDS = {
+    bath: { name: 'The Bath', count: 4, flood: 'pink', as: 'Exploding Kitten', text: 'Show it at once. No Under the Bed? You’re washed, and out.' },
+    bed: { name: 'Under the Bed', count: 6, flood: 'yellow', as: 'Defuse', text: 'Dodge a Bath you drew. Secretly put it back anywhere in the deck.' },
+    tug: { name: 'Tug of War', count: 4, flood: 'yellow', as: 'Attack (2x)', text: 'End your turn without drawing. The other dog takes two turns.' },
+    stay: { name: 'Good Stay', count: 4, flood: 'pink', as: 'Skip', text: 'End this turn without drawing. If you owe two, you still owe one.' },
+    eyes: { name: 'Puppy Eyes', count: 4, flood: 'rose', as: 'Favor', text: 'The other dog must give you a card. They pick which one.' },
+    zoomies: { name: 'Zoomies', count: 4, flood: 'pink', as: 'Shuffle', text: 'Shuffle the draw deck.' },
+    sniff: { name: 'Big Sniff', count: 5, flood: 'sky', as: 'See the Future (3x)', text: 'Secretly look at the next three cards. Leave them in order.' },
+    leave: { name: 'Leave It!', count: 5, flood: 'yellow', as: 'Nope', text: 'Cancel any card but a Bath or Under the Bed, at any time.' },
+    sock: toy('Smelly Sock', 'sky'),
+    biscuit: toy('Biscuit', 'rose'),
+    bone: toy('Buried Bone', 'rose'),
+    ball: toy('Tennis Ball', 'sky'),
+    duck: toy('Squeaky Duck', 'pink'),
+  };
+})();

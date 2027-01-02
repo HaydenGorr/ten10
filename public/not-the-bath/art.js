@@ -79,17 +79,25 @@
       ${face(21, 46, .68, { tilt: 16, mouth: '', eyes: stroke('M-14-4l8 3-8 3M14-4l-8 3 8 3', K, 2.500) })}${face(79, 46, .68, { tilt: -16, mouth: '', eyes: stroke('M-14-4l8 3-8 3M14-4l-8 3 8 3', K, 2.500) })}
       ${stroke('M22 59c18 5 38 5 56 0', P, 7)}${stroke('M28 58l4 6M37 60l4 6M46 60.500l4 6M55 60.500l4 5M64 59.500l4 5', W, 2)}
       <circle cx="50" cy="63" r="6" fill="${P}"/>${stroke('M50 18v10M36 22l5 8M64 22l-5 8', P, 4)}`,
-    bury: `<path d="M0 66h100v34H0z" fill="${K}"/><path d="M0 66h100v34H0z" fill="url(#dp)" opacity=".7"/>
+    bone: `<path d="M0 66h100v34H0z" fill="${K}"/><path d="M0 66h100v34H0z" fill="url(#dp)" opacity=".7"/>
       <path d="M10 70c8-16 30-16 36 0z" fill="${K}"/><ellipse cx="62" cy="74" rx="28" ry="9" fill="${B}"/>
       ${[[14, 40, 4], [26, 30, 3], [8, 24, 3], [22, 48, 5], [34, 42, 3], [32, 18, 2.5], [16, 12, 2]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${K}"/>`).join('')}
       ${stroke('M64 30c-3-10 3-18 10-17', W, 6)}
       <path d="M40 74c-2-30 8-46 24-46s26 16 24 46c-14 8-34 8-48 0z" fill="${W}"/><path d="M70 79c8 0 13-2 18-5 2-26-6-41-16-45 8 14 8 36-2 50z" fill="url(#db)" opacity=".7"/>
       <path d="M44 62c0 9 14 9 14 0v-4H44zM70 62c0 9 14 9 14 0v-4H70z" fill="${W}"/>${stroke('M44 60c0 10 14 10 14 0M70 60c0 10 14 10 14 0', B, 2.500)}
       ${bone(40, 90, .55, -14, Y)}`,
+    leave: `<path d="M50 4l10 12 15-6 3 16 16 2-5 15 11 11-13 9 3 16-16 1-6 15-14-8-13 10-8-14-16 2 0-16-14-7 9-13-8-14 15-5 1-16 16 4z" fill="${P}"/><path d="M50 4l10 12 15-6 3 16 16 2-5 15 11 11-13 9 3 16-16 1-6 15-14-8-13 10-8-14-16 2 0-16-14-7 9-13-8-14 15-5 1-16 16 4z" fill="url(#dy)" ${over} transform="translate(2 2)"/>
+      <path d="M36 100V76c-8-8-10-22-4-32 8-14 28-14 36 0 6 10 4 24-4 32v24z" fill="${W}"/><path d="M52 100V82c12-4 16-20 10-34 10 8 11 20 2 28v24z" fill="url(#db)" opacity=".7"/>
+      <path d="M50 54c7 0 12 6 10 11-2 4-6 3-10 3s-8 1-10-3c-2-5 3-11 10-11z" fill="${K}"/><ellipse cx="38.500" cy="53" rx="3.600" ry="4.800" transform="rotate(-25 38.500 53)" fill="${K}"/><ellipse cx="46" cy="45" rx="3.700" ry="5" fill="${K}"/><ellipse cx="54" cy="45" rx="3.700" ry="5" fill="${K}"/><ellipse cx="61.500" cy="53" rx="3.600" ry="4.800" transform="rotate(25 61.500 53)" fill="${K}"/>`,
+    ball: `<ellipse cx="50" cy="87" rx="28" ry="4" fill="${B}"/><circle cx="50" cy="52" r="33" fill="${Y}"/><path d="M50 85c18 0 33-15 33-33 0-11-5-20-13-26 6 24-6 48-32 57 4 1 8 2 12 2z" fill="url(#dp)" ${over}/>
+      ${stroke('M25 31c15 10 15 32 0 42M75 31c-15 10-15 32 0 42', W, 4.500)}${stroke('M10 20l7 6M6 34l8 2M90 20l-7 6M94 34l-8 2', P, 3.500)}`,
+    duck: `<path d="M0 76h100v24H0z" fill="${B}"/>${stroke('M4 84c8-6 14 6 22 0s14 6 22 0 14 6 22 0 14 6 24 0', W, 3)}
+      <path d="M24 52c-10-4-14-12-12-20 8 8 18 10 28 10 0 0 50-6 50 16 0 14-14 20-34 20S22 72 24 52z" fill="${Y}"/><path d="M88 52c6 18-10 26-32 26-16 0-28-4-31-13 20 10 52 8 63-13z" fill="url(#dp)" ${over}/>
+      <circle cx="66" cy="32" r="18" fill="${Y}"/><path d="M82 28l15 3c0 7-9 9-16 6z" fill="${K}"/><circle cx="71" cy="27" r="3.200" fill="${K}"/><circle cx="72" cy="26" r="1" fill="${W}"/>${stroke('M36 56c4 9 18 9 24 0', K, 3)}${stroke('M44 12l4 8M32 18l7 6M28 30l8 1', W, 3.500)}`,
     biscuit: `<circle cx="50" cy="50" r="40" fill="${W}"/><circle cx="50" cy="50" r="40" fill="url(#dp)" opacity=".5"/>${bone(50, 50, 1.5, -24, Y)}${bone(52, 53, 1.5, -24, 'url(#dp)').replace('/>', ` ${over}/>`)}
       ${[[36, 56], [48, 51], [60, 45], [44, 58], [56, 53]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.800" fill="${K}"/>`).join('')}${stroke('M84 18l6-8M90 28l8-3M74 12l1-8', P, 3.500)}`,
   };
-  const svg = (inner, flood, cls = '') => `<svg class="${cls}" viewBox="0 0 100 100" aria-hidden="true">${flood ? `<rect width="100" height="100" fill="${flood}"/>` : ''}${inner}</svg>`;
+  const svg = (inner, flood, cls = '') => `<svg class="${cls}" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${flood ? `<rect width="100" height="100" fill="${flood}"/>` : ''}${inner}</svg>`;
   const paw = (c) => `<svg viewBox="0 0 40 40" aria-hidden="true"><g fill="${c}"><path d="M20 19c7 0 12 7 10 12-2 4-6 3-10 3s-8 1-10-3c-2-5 3-12 10-12z"/><ellipse cx="7" cy="18" rx="3.800" ry="5" transform="rotate(-25 7 18)"/><ellipse cx="15" cy="10" rx="4" ry="5.500"/><ellipse cx="25" cy="10" rx="4" ry="5.500"/><ellipse cx="33" cy="18" rx="3.800" ry="5" transform="rotate(25 33 18)"/></g></svg>`;
   // A sun made only of dots that shrink as they leave the middle.
   const sun = () => {
