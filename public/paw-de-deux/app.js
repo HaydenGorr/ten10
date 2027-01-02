@@ -44,7 +44,9 @@ const at = (sq) => { const [c, r] = flip(sq); return [c - 2, 0, 2 - r]; };
 const glow = new THREE.Group(); scene.add(glow);
 const discGeo = new THREE.CylinderGeometry(.37, .37, .03, 48), ringGeo = new THREE.TorusGeometry(.43, .045, 12, 64).rotateX(Math.PI / 2);
 const lamps = {}, lamp = (color) => (lamps[color] ||= new THREE.MeshBasicMaterial({ color, toneMapped: false }));
-const mark = (geo, color, sq, y) => { const m = new THREE.Mesh(geo, lamp(color)); m.position.set(...at(sq)).y = y; glow.add(m); };
+// a faint ring drawn over everything, so a spot hidden behind a dog can still be seen and tapped
+const ghost = new THREE.MeshBasicMaterial({ color: GLOW, toneMapped: false, transparent: true, opacity: .55, depthTest: false });
+const mark = (geo, color, sq, y, mat = lamp(color)) => { const m = new THREE.Mesh(geo, mat); m.renderOrder = mat === ghost ? 9 : 0; m.position.set(...at(sq)).y = y; glow.add(m); };
 
 let troupes = null; // [player 0's five dogs, player 1's], the lead first
 function cast() {
@@ -124,7 +126,8 @@ renderer.domElement.addEventListener('pointerup', (e) => {
   const g = game(), p = ray.ray.intersectPlane(ground, new THREE.Vector3());
   const under = ray.intersectObjects(troupes.flat().filter((d) => d.visible)).map((h) => h.object.parent.userData).map(({ side, i }) => g.troupes[side][i]);
   if (p && Math.abs(p.x) < 2.5 && Math.abs(p.z) < 2.5) under.push(flip([Math.floor(p.x + 2.5), Math.floor(2.5 - p.z)]));
-  const sq = under.find((u) => u && [...targets(), ...g.troupes[g.me]].some((t) => same(t, u)));
+  const spot = p && targets().find((t) => { const [x, , z] = at(t); return Math.hypot(p.x - x, p.z - z) < .45; }); // a ringed spot wins over a dog in front of it
+  const sq = spot || under.find((u) => u && [...targets(), ...g.troupes[g.me]].some((t) => same(t, u)));
   if (sq) tapSquare(sq);
   else if (chosen !== null) { chosen = null; refresh(); }
 });
@@ -154,6 +157,7 @@ function refresh() {
   glow.clear();
   if (g && g.last && g.last.type === 'step') mark(ringGeo, '#fff6e4', g.last.from, .02);
   if (mine && chosen !== null) mark(ringGeo, COLOURS[S.me], g.troupes[g.me][chosen], .04);
+  for (const t of to) mark(ringGeo, GLOW, t, .04, ghost);
   for (const t of to) g.troupes[1 - g.me].some((p) => same(p, t)) ? mark(ringGeo, GLOW, t, .04) : mark(discGeo, GLOW, t, .02);
   if (g && !tweens.size) troupes[g.me].forEach((d, i) => { if (i !== chosen && d.visible && !party) { d.position.y = 0; d.rotation.y = d.userData.turn; } });
 
@@ -190,14 +194,16 @@ function refresh() {
 }
 $('mine').addEventListener('click', (e) => { const b = e.target.closest('button[data-id]'); if (b) pickCard(b.dataset.id); });
 
-const note = () => { MARKS.clear(); document.querySelectorAll('.card[data-id]').forEach((el) => MARKS.set(el.dataset.id, el.getBoundingClientRect())); };
+const turned = (el) => el.querySelector('svg').classList.contains('turned');
+const note = () => { MARKS.clear(); document.querySelectorAll('.card[data-id]').forEach((el) => MARKS.set(el.dataset.id, { box: el.getBoundingClientRect(), turned: turned(el) })); };
 function slideCards() {
   if (calm) return;
   document.querySelectorAll('.card[data-id]').forEach((el) => {
-    const a = MARKS.get(el.dataset.id), b = el.getBoundingClientRect();
+    const was = MARKS.get(el.dataset.id), a = was && was.box, b = el.getBoundingClientRect(), slow = { duration: 620, delay: 250, fill: 'backwards', easing: 'cubic-bezier(.3,.7,.2,1)' };
+    if (was && was.turned !== turned(el)) el.querySelector('svg').animate([{ transform: `rotate(${was.turned ? 180 : 0}deg)` }, { transform: `rotate(${was.turned ? 360 : 180}deg)` }], slow);
     if (!a || Math.abs(a.left - b.left) + Math.abs(a.top - b.top) < 12) return;
     el.style.zIndex = 3; el.style.position = 'relative';
-    el.animate([{ transformOrigin: '0 0', transform: `translate(${a.left - b.left}px,${a.top - b.top}px) scale(${a.width / b.width})` }, { transformOrigin: '0 0', transform: 'none' }], { duration: 620, delay: 250, fill: 'backwards', easing: 'cubic-bezier(.3,.7,.2,1)' });
+    el.animate([{ transformOrigin: '0 0', transform: `translate(${a.left - b.left}px,${a.top - b.top}px) scale(${a.width / b.width})` }, { transformOrigin: '0 0', transform: 'none' }], slow);
   });
 }
 
@@ -227,7 +233,7 @@ function endSheet() {
 function help() {
   openSheet('help', `<h2>How to play</h2>
     <p><b>The aim.</b> Catch the other lead (the dog in the crown), or step your own lead onto the other player’s blue-rimmed plate.</p>
-    <p><b>Your turn.</b> Pick one of your two cards and one of your dancers. The paw on the card is your dancer, and the coloured spots are where it may step. Up the card is away from you.</p>
+    <p><b>Your turn.</b> Pick one of your two cards and one of your dancers. The paw on the card is your dancer, and the coloured spots are where it may step. Up the card is away from you. The other player’s cards face them, so read those from their side.</p>
     <p><b>Stepping.</b> Dancers hop over anyone in between. Land on one of theirs to catch it. You can’t land on your own.</p>
     <p><b>Passing cards.</b> The card you used goes to the middle and you pick up the one waiting there. The one you used then goes to the other player after their turn, so mind what you pass on.</p>
     <p><b>Stuck?</b> If neither card gives you a step, pass one on without dancing.</p>
@@ -277,7 +283,7 @@ function fit() {
   if (key === fitted || f.width < 1 || f.height < 1) return;
   fitted = key;
   renderer.setSize(innerWidth, innerHeight);
-  const aim = new THREE.Vector3(0, .2, 0), dir = new THREE.Vector3(0, 1.35, 1).normalize(), edge = [];
+  const aim = new THREE.Vector3(0, .2, 0), dir = new THREE.Vector3(0, 1.75, 1).normalize(), edge = [];
   const side = innerWidth <= 800 ? 2.75 : EDGE; // on a phone the hem may run off the sides, so the squares stay big enough to tap
   for (const x of [-side, side]) edge.push([x, 0, EDGE + .15], [x, .9, -EDGE]);
   camera.clearViewOffset(); camera.aspect = f.width / f.height;
