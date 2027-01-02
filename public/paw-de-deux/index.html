@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Paw de Deux</title>
+  <meta name="theme-color" content="#93aaec">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Grand+Hotel&family=Josefin+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/paw-de-deux/style.css">
+  <script type="importmap">
+    { "imports": { "three": "/vendor/three/build/three.module.js", "three/addons/": "/vendor/three/jsm/" } }
+  </script>
+</head>
+<body>
+  <div id="stage" aria-hidden="true"></div>
+  <header>
+    <a href="/" aria-label="All games"><b>‹</b><span>Games</span></a>
+    <h1>Paw de Deux</h1>
+    <button id="new" type="button" hidden>New game</button>
+    <button id="help" type="button" aria-label="How to play">?</button>
+  </header>
+  <main id="table" class="empty">
+    <div id="frame"></div>
+    <section id="rival" class="side"></section>
+    <section id="next" class="side"></section>
+    <section id="mine" class="side"></section>
+    <div id="say"><p role="status"></p><button type="button" hidden></button></div>
+  </main>
+  <div id="squares" role="group" aria-label="The blanket"></div>
+  <div id="modal"></div>
+  <div id="toast" role="alert" hidden></div>
+  <script src="/paw-de-deux/rules.js"></script>
+  <script type="module" src="/paw-de-deux/app.js"></script>
+</body>
+</html>

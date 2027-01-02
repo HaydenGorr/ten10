@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#2b0f33">
+  <title>Pink City</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Rozha+One&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/pink-city/style.css">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="/" aria-label="All games"><span class="mark" aria-hidden="true">‹</span>Games</a>
+    <span class="title">Pink City</span>
+    <div class="topright">
+      <button id="new" class="iconbtn" type="button" hidden>New game</button>
+      <button id="help" class="iconbtn" type="button" aria-label="How to play"><span class="wide">How to play</span><span class="slim">?</span></button>
+    </div>
+  </header>
+  <main id="app"></main>
+  <div id="modal"></div>
+  <div id="toast" class="toast" role="status" hidden></div>
+  <script src="/pink-city/rules.js"></script>
+  <script src="/pink-city/art.js"></script>
+  <script src="/pink-city/app.js"></script>
+</body>
+</html>

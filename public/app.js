@@ -295,6 +295,45 @@
         (miss ? `<circle cx="${x + 7}" cy="${y + 7}" r="1.8" fill="#cfe6fa"/>` : '');
     }).join('') + '</svg>';
 
+  // the dancing dog in a sandstone window (the same drawing as public/pink-city/art.js)
+  const PINK_ART = '<svg viewBox="0 0 70 70" width="70" height="70" aria-hidden="true"><rect width="70" height="70" fill="#dd6f61"/>' +
+    '<g transform="translate(2 1) scale(.66)"><path d="M9 106V48c0-7 3-9 7-10-1-8 3-13 10-14 0-7 5-11 11-10 2-6 8-7 13-12 5 5 11 6 13 12 6-1 11 3 11 10 7 1 11 6 10 14 4 1 7 3 7 10v58z" fill="#6a59c9" stroke="#fff6e3" stroke-width="4"/></g>' +
+    '<g transform="translate(9 19) scale(.52)" fill="#fff" stroke="#35102e" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">' +
+    '<path d="M71 72c8 1 13-2 15-9M35 62c-9-1-15-7-17-15M66 62c9-1 15-7 17-15" fill="none"/><path d="M38 84l-3 10h10l2-8M60 84l3 10H53l-2-8M33 54c-5 12-6 24 1 31 7 6 26 6 33 0 7-7 6-19 1-31z"/>' +
+    '<path d="M50 12c-18 0-26 11-26 24s9 22 26 22 26-9 26-22-8-24-26-24z"/><path d="M35 15c-13 1-20 11-20 23 0 7 6 9 10 5 5-6 5-19 10-28zM65 15c13 1 20 11 20 23 0 7-6 9-10 5-5-6-5-19-10-28z" fill="#35102e"/>' +
+    '<g fill="#35102e" stroke="none"><circle cx="41" cy="35" r="3.6"/><circle cx="59" cy="35" r="3.6"/><ellipse cx="50" cy="42" rx="4.5" ry="3.4"/></g></g></svg>';
+
+  // a doughnut float in the big pool (the same look as public/doggy-paddle/art.js)
+  const PADDLE_ART = '<svg viewBox="0 0 70 70" width="70" height="70" aria-hidden="true"><rect width="70" height="70" fill="#1cb4d3"/>' +
+    '<path d="M0 20L14 12L26 0M14 12L20 30L0 46M70 14L54 8L46 0M70 50L58 60L60 70M58 60L38 66L20 58L0 66" fill="none" stroke="#d8f8fb" stroke-width="2"/>' +
+    '<g transform="rotate(-8 35 35)"><rect x="11" y="15" width="52" height="52" rx="19" fill="#0b4678" opacity=".3"/><rect x="9" y="9" width="52" height="52" rx="19" fill="#e9a55c"/><rect x="12" y="12" width="46" height="46" rx="16" fill="#ff9cc4"/>' +
+    '<g stroke-width="2" stroke-linecap="round"><path d="M17 27l2-3M30 15l3 1M53 42l1 3M36 55l3-1" stroke="#fff"/><path d="M45 16l2 2M15 42l2 3" stroke="#ffd23f"/><path d="M54 27l1 3M24 54l3 1" stroke="#22b8d6"/></g>' +
+    '<g stroke="#fff" stroke-width="1.5"><rect x="20" y="20" width="14.500" height="14.500" rx="3" fill="#ffc81f"/><rect x="35.500" y="20" width="14.500" height="14.500" rx="3" fill="#1d3f94"/><rect x="20" y="35.500" width="14.500" height="14.500" rx="3" fill="#12804f"/><rect x="35.500" y="35.500" width="14.500" height="14.500" rx="3" fill="#e8432f"/></g></g></svg>';
+
+  // a crowned dancing dog on a gingham blanket
+  const PAW_ART = '<svg viewBox="0 0 70 70" width="70" height="70" aria-hidden="true"><rect width="70" height="70" fill="#fff6e4"/>' +
+    '<path d="M0 0h10v70H0zM20 0h10v70H20zM40 0h10v70H40zM60 0h10v70H60z" fill="#d9342b" opacity=".45"/><path d="M0 0h70v10H0zM0 20h70v10H0zM0 40h70v10H0zM0 60h70v10H0z" fill="#d9342b" opacity=".45"/>' +
+    '<g transform="translate(8 9) scale(.54)" fill="#fff" stroke="#1b1a20" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">' +
+    '<path d="M66 66q16-4 20-20M34 66q-16-4-20-20" fill="none"/><path d="M50 84v18M58 84l14 10" fill="none"/><path d="M36 58q-3 20 14 22 17-2 14-22z"/>' +
+    '<path d="M50 14c-18 0-26 10-26 23s9 21 26 21 26-8 26-21-8-23-26-23z"/><path d="M34 17c-13 1-20 11-20 22 0 7 6 9 10 5 5-6 5-18 10-27zM66 17c13 1 20 11 20 22 0 7-6 9-10 5-5-6-5-18-10-27z" fill="#1b1a20"/>' +
+    '<path d="M37 15L34-4l10 8 6-11 6 11 10-8-3 19z" fill="#f3b93f"/><path d="M34 70q-16 6-18 16 8 5 14 0 7 6 13 1 7 5 14 0 7 5 13-1 6 5 14 0-2-10-18-16-16 7-32 0z" fill="#f0348c"/>' +
+    '<g fill="#1b1a20" stroke="none"><circle cx="41" cy="36" r="3.6"/><circle cx="59" cy="36" r="3.6"/><ellipse cx="50" cy="43" rx="4.500" ry="3.400"/></g></g></svg>';
+
+  // a stack of iced biscuits on a yellow gingham cloth
+  const CRUMB_ART = '<svg viewBox="0 0 70 70" width="70" height="70" aria-hidden="true"><rect width="70" height="70" fill="#fff6d6"/>' +
+    '<path d="M0 0h14v70H0zM28 0h14v70H28zM56 0h14v70H56z" fill="#ffc414" opacity=".6"/><path d="M0 0h70v14H0zM0 28h70v14H0zM0 56h70v14H0z" fill="#ffc414" opacity=".6"/>' +
+    '<ellipse cx="38" cy="58" rx="25" ry="7" fill="#a87400" opacity=".3"/>' +
+    [[49, '#f0428c'], [35, '#7440c9']].map(([y, c]) => `<rect x="11" y="${y}" width="48" height="6.500" rx="3.200" fill="#c98a45"/><rect x="10" y="${y - 4}" width="50" height="5" rx="2.500" fill="${c}"/><rect x="11" y="${y - 9}" width="48" height="6.500" rx="3.200" fill="#e2a455"/>`).join('') +
+    '<ellipse cx="35" cy="26" rx="24" ry="11" fill="#e2a455"/><ellipse cx="35" cy="24.500" rx="19.500" ry="8.500" fill="#7440c9"/>' +
+    '<path transform="translate(35 24.500) scale(1 .7)" d="M-6-2.500C-7-9-15-6-12 0c-3 6 5 9 6 2.500H6C7 9 15 6 12 0c3-6-5-9-6-2.500z" fill="#fffaf0"/></svg>';
+
+  // a bubble bath with a duck in it (the same look as public/not-the-bath/art.js)
+  const BATH_ART = '<svg viewBox="0 0 100 100" width="70" height="70" aria-hidden="true"><rect width="100" height="100" fill="#ff4f86"/>' +
+    '<path d="M84 52V20c0-10-16-11-17-1" fill="none" stroke="#2f55e6" stroke-width="5"/><path d="M57 19h20l4 8H53z" fill="#2f55e6"/><path d="M58 32l-1 8M66 32v8M75 32l1 8" stroke="#fff" stroke-width="2.500"/>' +
+    '<path d="M18 88c-7 1-9 8-3 9 6 0 9-5 10-11zM82 88c7 1 9 8 3 9-6 0-9-5-10-11z" fill="#ffe02e"/><path d="M10 54h80c0 23-8 36-22 36H32C18 90 10 77 10 54z" fill="#fff"/><path d="M52 90h16c14 0 22-13 22-36H74c0 18-7 30-22 36z" fill="#bccaff"/>' +
+    '<rect x="5" y="49" width="90" height="8" rx="4" fill="#2f55e6"/><g fill="#fff"><circle cx="20" cy="43" r="8"/><circle cx="33" cy="40" r="10"/><circle cx="47" cy="45" r="7"/><circle cx="13" cy="28" r="4"/><circle cx="26" cy="20" r="5"/></g>' +
+    '<path d="M62 46c2-6 7-6 8-3 5-1 9 1 8 5-1 4-14 4-16-2z" fill="#ffe02e"/><circle cx="64" cy="40" r="5" fill="#ffe02e"/><path d="M59 40l-6 1 6 2z" fill="#21186f"/></svg>';
+
   async function home() {
     document.title = 'Dancing Dog';
     await ensureWho();
@@ -312,10 +351,15 @@
     const wBot = h('button', { class: 'btn', onclick: () => start(wBot, '/api/rooms?bot=1', '/r/') }, '🤖 Play the bot');
     const bStart = h('a', { class: 'btn primary', href: '/battleships' }, 'Play');
     const mStart = h('a', { class: 'btn primary', href: '/monopoly' }, 'Play');
+    const pStart = h('a', { class: 'btn primary', href: '/pink-city' }, 'Play');
+    const dStart = h('a', { class: 'btn primary', href: '/doggy-paddle' }, 'Play');
+    const pawStart = h('a', { class: 'btn primary', href: '/paw-de-deux' }, 'Play');
+    const cStart = h('a', { class: 'btn primary', href: '/crumb-trail' }, 'Play');
+    const bathStart = h('a', { class: 'btn primary', href: '/not-the-bath' }, 'Play');
     const nameLabel = h('span', { class: 'who' }, myName);
     const greet = h('h1', {}, `Hi ${myName}`);
     // a little "Rachel is here" line on each game card
-    const here = { wordle: h('div', { class: 'status', style: 'margin:8px 0 0;justify-content:flex-start' }), battleships: h('div', { class: 'status', style: 'margin:8px 0 0;justify-content:flex-start' }), monopoly: h('div', { class: 'status', style: 'margin:8px 0 0;justify-content:flex-start' }) };
+    const here = { wordle: h('div', { class: 'status', style: 'margin:8px 0 0;justify-content:flex-start' }), battleships: h('div', { class: 'status', style: 'margin:8px 0 0;justify-content:flex-start' }), monopoly: h('div', { class: 'status', style: 'margin:8px 0 0;justify-content:flex-start' }), pinkCity: h('div', { class: 'status', style: 'margin:8px 0 0;justify-content:flex-start' }), doggyPaddle: h('div', { class: 'status', style: 'margin:8px 0 0;justify-content:flex-start' }), pawDeDeux: h('div', { class: 'status', style: 'margin:8px 0 0;justify-content:flex-start' }), crumbTrail: h('div', { class: 'status', style: 'margin:8px 0 0;justify-content:flex-start' }), notTheBath: h('div', { class: 'status', style: 'margin:8px 0 0;justify-content:flex-start' }) };
     const pollPresence = async () => {
       if (!document.body.contains(greet)) return;
       try {
@@ -328,7 +372,7 @@
       setTimeout(pollPresence, document.hidden ? 15000 : 4000);
     };
     app.replaceChildren(
-      h('div', { class: 'shell' },
+      h('div', { class: 'shell wide' },
         h('div', { class: 'top' },
           h('a', { class: 'brand', href: '/', 'aria-label': 'Home' }, h('span', { class: 'mark', html: ICONS.dice }), 'Games'),
           h('div', { class: 'spacer' }),
@@ -349,7 +393,32 @@
             h('div', { class: 'game-head' },
               h('div', { class: 'art', html: MONO_ART }),
               h('div', {}, h('h2', {}, 'Monopoly'), h('p', {}, 'The Hayden and Rachel edition. Buy up London, build, and bankrupt each other.'))),
-            h('div', { class: 'game-actions' }, mStart), here.monopoly)
+            h('div', { class: 'game-actions' }, mStart), here.monopoly),
+          h('section', { class: 'card game' },
+            h('div', { class: 'game-head' },
+              h('div', { class: 'art', html: PINK_ART }),
+              h('div', {}, h('h2', {}, 'Pink City'), h('p', {}, 'A quick card game from the bazaars of Jaipur. Swap, sell, and gather the biggest caravan.'))),
+            h('div', { class: 'game-actions' }, pStart), here.pinkCity),
+          h('section', { class: 'card game' },
+            h('div', { class: 'game-head' },
+              h('div', { class: 'art', html: PADDLE_ART }),
+              h('div', {}, h('h2', {}, 'Doggy Paddle'), h('p', {}, 'Grab matching tiles off the floats and lay the best pool floor. Mind the puddles.'))),
+            h('div', { class: 'game-actions' }, dStart), here.doggyPaddle),
+          h('section', { class: 'card game' },
+            h('div', { class: 'game-head' },
+              h('div', { class: 'art', html: PAW_ART }),
+              h('div', {}, h('h2', {}, 'Paw de Deux'), h('p', {}, 'A quick dance duel in a snowy wood. Catch the lead, or take their plate.'))),
+            h('div', { class: 'game-actions' }, pawStart), here.pawDeDeux),
+          h('section', { class: 'card game' },
+            h('div', { class: 'game-head' },
+              h('div', { class: 'art', html: CRUMB_ART }),
+              h('div', {}, h('h2', {}, 'Crumb Trail'), h('p', {}, 'Top a stack of biscuits, then lay them out one by one. Get four of yours in a row.'))),
+            h('div', { class: 'game-actions' }, cStart), here.crumbTrail),
+          h('section', { class: 'card game' },
+            h('div', { class: 'game-head' },
+              h('div', { class: 'art', html: BATH_ART }),
+              h('div', {}, h('h2', {}, 'Not the Bath!'), h('p', {}, 'Draw a card and hope it isn’t the Bath. Peek, skip, steal and hide to stay dry.'))),
+            h('div', { class: 'game-actions' }, bathStart), here.notTheBath)
         )
       )
     );
@@ -433,6 +502,7 @@
       ws.onmessage = (ev) => {
         let m; try { m = JSON.parse(ev.data); } catch { return; }
         if (m.type === 'state') onState(m);
+        else if (m.type === 'restarted') { if (closeNew) closeNew(); toast(`${oppName()} started a new game`); }
         else if (m.type === 'full') { full = true; renderFull(); }
         else if (m.type === 'error') {
           ui.sending = 0;
@@ -597,6 +667,21 @@
       kbEl.classList.toggle('dim', playing && !mode());
     }
 
+    /* ----- start again at any point ----- */
+    let closeNew = null; // closes the box while it is open
+    function askNew() {
+      openModal((close) => {
+        closeNew = close;
+        return [
+          h('h2', {}, 'Start a new game?'),
+          h('p', { style: 'margin:0 0 16px;color:var(--muted)' }, S.opp && S.opp.name !== 'Bot' ? 'This one ends for both of you, and you pick new words. The score is kept.' : 'This one ends and you pick a new word. The score is kept.'),
+          h('div', { class: 'row-btns' },
+            h('button', { class: 'btn', onclick: close }, 'Keep playing'),
+            h('button', { class: 'btn primary', onclick: () => { send({ type: 'newGame' }); close(); } }, 'New game')),
+        ];
+      }, { onClose: () => (closeNew = null) });
+    }
+
     /* ----- header ----- */
     function renderHeader() {
       const s = S;
@@ -607,6 +692,7 @@
           h('span', { class: 'nm' }, 'You'), h('span', { class: 'n' }, s.scores.you), h('span', { class: 'sep' }, '–'), h('span', { class: 'n' }, s.scores.opp), h('span', { class: 'nm' }, s.opp.name)));
         bits.push(h('div', { class: 'spacer' }));
       }
+      if (s && s.phase !== 'lobby') bits.push(h('button', { class: 'iconbtn', style: 'white-space:nowrap', onclick: askNew }, 'New game'));
       bits.push(h('button', { class: 'iconbtn', 'aria-label': 'Your name, word list and history', onclick: () => openProfile(() => { send({ type: 'setName', name: myName }); render(); }) }, icon('user')));
       headerEl.replaceChildren(...bits);
     }

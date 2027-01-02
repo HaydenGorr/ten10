@@ -156,6 +156,15 @@ function client(port, room, token, name) {
   await a2.until((s) => s.phase === 'playing');
   assert.notStrictEqual(a2.state.turn, firstStarter, 'starter alternates');
 
+  // a new game can start part way through
+  const up = a2.state.turn === a2.state.you ? a2 : b;
+  up.send({ type: 'fire', x: 9, y: 9 });
+  await b.until((s) => s.myShots.length + s.oppShots.length === 1);
+  b.send({ type: 'newGame' });
+  await a2.until((s) => s.phase === 'placing');
+  assert.deepStrictEqual([a2.state.myShots, a2.state.oppShots, a2.state.myShips, a2.state.ready], [[], [], [], [false, false]]);
+  assert.strictEqual(a2.state.wins[0], 1, 'score persists');
+
   console.log('ok  battleships: full game, reconnect, rematch with alternating starter');
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });

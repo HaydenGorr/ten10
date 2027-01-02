@@ -176,6 +176,25 @@ async function pair(port, room, wordA, wordB) {
   assert.strictEqual(lobby.you.hasWord, false);
   console.log('ok  rematch in the same room keeps scores, resets the game');
 
+  // --- a new game can start part way through, and the old clock does not carry on ---
+  {
+    const A = await client(port, 'NEWG', 'newgaaaaaaaa', 'Alice');
+    const B = await client(port, 'NEWG', 'newgbbbbbbbb', 'Bob');
+    await A.until((s) => s.opp);
+    A.send({ type: 'setTimer', timer: 1 });
+    A.send({ type: 'setWord', word: 'crane' });
+    B.send({ type: 'setWord', word: 'slate' });
+    await A.until((s) => s.phase === 'playing');
+    A.send({ type: 'guess', word: 'slang' });
+    await A.until((s) => s.you.locked);
+    B.send({ type: 'newGame' });
+    await A.until((s) => s.phase === 'lobby');
+    await sleep(1700);
+    assert.strictEqual(A.state.phase, 'lobby');
+    assert.deepStrictEqual([A.state.myGuesses, A.state.you.hasWord, A.state.you.locked], [[], false, false]);
+    console.log('ok  a new game can start part way through');
+  }
+
   // --- both crack it in the same round = draw ---
   {
     const { A: a, B: b } = await pair(port, 'BOTH', 'crane', 'slate');

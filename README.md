@@ -8,6 +8,46 @@ A private games site for exactly two people, Hayden and Rachel.
 
 Game logic: Wordle is in `server.js` and `lib/game.js`; Battleships in `lib/battleships.js`, page in `public/battleships/`. Each game has its own websocket path (`/ws` for Wordle, `/bs/ws` for Battleships) on the same server.
 
+## Pink City
+
+A two-player trading card game at `/pink-city`, with the rules of the card game Jaipur and our own names, art and wording. Two players trade goods at a five-card bazaar, sell sets for rupees, and the first to two garlands wins the match.
+
+- `public/pink-city/rules.js` holds the card and token counts and decides whether a move is legal; the page and the server share it. `lib/pink-city/engine.js` plays the moves and scores rounds, `lib/pink-city/room.js` is the table (`/pink-city/ws`).
+- Saved like Monopoly (`lib/monopoly/store.js`): Postgres table `pink_city_game` when `DATABASE_URL` is set, otherwise `data/pink_city-game.json`.
+- The other player's hand and bonus values are never sent to your browser until the round is scored. Camel counts are open to both players.
+- The rupees left for each good are off the table, behind its "Prices" button.
+- House rule: goods values are random each round (`randomPrices`, on in `room.js`). Each token lands within 2 of its standard value, never under 1, and pile lengths stay the same.
+- Two things the published rules leave open: an empty bonus pile pays no bonus, and a round level after every tie-break gives nobody a garland.
+- Locally, `DUELLE_GATE=off npm start`, then `/pink-city/?as=player-hayden` and `/pink-city/?as=player-rachel`.
+
+## Doggy Paddle
+
+A two-player tile game at `/doggy-paddle`, with the rules of Azul and our own name, art, wording and pool layout. Take matching tiles off the floats, fill your steps, and each full step slides a tile into your pool to score.
+
+- `public/doggy-paddle/rules.js` holds the numbers, where each tile belongs and whether a move is legal; the page and the server share it. `lib/doggy-paddle/engine.js` plays the moves and scores, `lib/doggy-paddle/room.js` is the table (`/doggy-paddle/ws`).
+- Saved like Monopoly: Postgres table `doggy_paddle_game`, otherwise `data/doggy_paddle-game.json`.
+- The move that takes the last tiles also scores the round and deals the next, so nobody has to press anything. The saved `tally` lets each browser show that scoring once, even to someone who was away.
+- The pool shifts each row by two, not by one as in the published game, so the neighbours differ. The published rules don't cover a first-player marker taken with every penalty space full: here the duck costs nothing then, but still starts the next round.
+- Locally, `DUELLE_GATE=off npm start`, then `/doggy-paddle/?as=player-hayden` and `/doggy-paddle/?as=player-rachel`.
+
+## Paw de Deux
+
+A two-player duel at `/paw-de-deux` that plays like the board game Onitama, with our own name, art, wording and move cards. Each side has a lead and four dancers on a 5 by 5 gingham blanket in a snowy Nutcracker wood. Catch the other lead, or step your own lead onto the other player's plate.
+
+- `public/paw-de-deux/rules.js` holds the sixteen dances and works out legal steps; the page and the server share it. `lib/paw-de-deux/engine.js` plays the moves.
+- The table is `lib/table.js` (`/paw-de-deux/ws`): one standing, saved table that any two-player game can use. See the notes at the top of that file.
+- Saved like Monopoly: Postgres table `paw_de_deux_game`, or `data/paw_de_deux-game.json`. The win count carries over between games until someone ends one early.
+- Locally, `DUELLE_GATE=off npm start`, then `/paw-de-deux/?as=player-hayden` and `/paw-de-deux/?as=player-rachel`.
+
+## Not the Bath!
+
+A two-player draw-and-dodge card game at `/not-the-bath`, with the deck and rules of the original edition of Exploding Kittens (2022 rulebook, two players) and our own names, art and wording.
+
+- `public/not-the-bath/cards.js` is the deck: how many of each card, and which published card it stands in for (`as`). The server deals from the same file. `lib/not-the-bath/engine.js` has the rules, played on the shared table in `lib/table.js` and saved as `not_the_bath`.
+- Anything a Leave It! could stop waits up to 8 seconds for the other player. It waits whether or not they hold one, so the pause gives nothing away. If they aren't on the page, whoever played the card can wait or carry on.
+- The other player's hand, the order of the deck and where the Bath was hidden are never sent to your browser.
+- The older printings' "five different cards" combo isn't in the 2022 rulebook, so it isn't here.
+
 ## Wordle
 
 A two-player Wordle duel. Each player secretly picks a word for the other, then you race to crack it.
@@ -42,3 +82,6 @@ Server is Node + Express + `ws` with in-memory rooms (the secret word never leav
 
 ## Play the bot
 The home page has a "Play the bot" button. It opens a room with a built-in bot ("Bot") already seated. The bot picks its own word, locks in a guess every round, accepts rematches, and plays only from what its seat can see: the colours of every revealed guess against the word it is trying to guess.
+
+## Monopoly seats and bots
+The lobby sets who plays: either person can sit out (they can still watch), and up to three bots can join, for 2 to 5 players. Each game deals the bots' names at random from Benj, JJ and Lorelai. `lib/monopoly/bots.js` runs the bots on the server. People sit together in turn order and the bots all play after them in one go, with no dice or hops to watch: the page gets the result and a short recap. They only slow down for an auction a person is still in. Bots only move while someone has the page open, and a trade offer to a person stays open while play carries on. How a bot decides is `chooseAction(state, playerId, memory)` in `lib/monopoly/bot.js`; without that file they play a simple stand-in. The lobby's bot intelligence slider is saved as `skill` (0 to 1) on each bot's seat: at 1 a bot always takes its best idea, and lower down it slides towards worse ones.

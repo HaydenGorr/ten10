@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Not the Bath!</title>
+  <meta name="theme-color" content="#ffe02e" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23ff4f86'/%3E%3Cpath d='M10 32h44c0 14-6 20-14 20H24c-8 0-14-6-14-20z' fill='%23fff'/%3E%3Crect x='7' y='28' width='50' height='6' rx='3' fill='%232f55e6'/%3E%3Cg fill='%23fff'%3E%3Ccircle cx='22' cy='23' r='7'/%3E%3Ccircle cx='33' cy='19' r='8'/%3E%3Ccircle cx='43' cy='24' r='6'/%3E%3C/g%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Chango&family=Figtree:wght@500;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/not-the-bath/style.css" />
+</head>
+<body>
+  <main class="table">
+    <div class="sky" id="sky" aria-hidden="true"></div>
+    <header>
+      <a class="plain" href="/" aria-label="All games">‹<span>&nbsp;Games</span></a>
+      <h1>Not the Bath!</h1>
+      <div><button class="plain" type="button" id="new" data-do="new" aria-label="New game" hidden>New<span>&nbsp;game</span></button>
+      <button class="plain" type="button" data-do="help" aria-label="Cards and rules">?</button></div>
+    </header>
+    <section class="them" id="them"></section>
+    <section class="line" id="line" aria-label="The draw deck"></section>
+    <section class="basket" id="basket"></section>
+    <section class="lawn">
+      <div class="me" id="me"></div>
+      <div class="say"><p id="status" role="status"></p><div id="picked"></div></div>
+      <div class="hand" id="hand" role="group" aria-label="Your cards"></div>
+    </section>
+  </main>
+  <div id="modal"></div>
+  <div id="toast" role="alert" hidden></div>
+  <script src="/not-the-bath/cards.js"></script>
+  <script src="/not-the-bath/art.js"></script>
+  <script src="/not-the-bath/app.js"></script>
+</body>
+</html>

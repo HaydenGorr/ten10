@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ffd84f">
+  <title>Crumb Trail</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;800&family=Shrikhand&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/crumb-trail/style.css">
+  <script type="importmap">
+    { "imports": { "three": "/vendor/three/build/three.module.js", "three/addons/": "/vendor/three/jsm/" } }
+  </script>
+</head>
+<body>
+  <div id="stage" aria-hidden="true"></div>
+  <header>
+    <a class="btn" href="/" aria-label="All games">‹<span>&nbsp;Games</span></a>
+    <h1>Crumb Trail</h1>
+    <div>
+      <button class="btn" id="new" type="button" aria-label="New game" hidden>New<span>&nbsp;game</span></button>
+      <button class="btn" id="help" type="button" aria-label="How to play">?</button>
+    </div>
+  </header>
+  <section class="plate rival" id="rival"></section>
+  <div id="cells" role="group" aria-label="The tray"></div>
+  <footer>
+    <div class="row"><section class="plate" id="mine"></section><button class="btn" id="view" type="button">Top view</button></div>
+    <section id="say" hidden>
+      <p id="status" role="status"></p>
+      <div id="queue" aria-hidden="true"></div>
+      <button class="btn strong" id="act" type="button" hidden></button>
+    </section>
+  </footer>
+  <div id="modal"></div>
+  <div id="toast" role="alert" hidden></div>
+  <script src="/crumb-trail/rules.js"></script>
+  <script type="module" src="/crumb-trail/app.js"></script>
+</body>
+</html>

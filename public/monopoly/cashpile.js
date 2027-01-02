@@ -22,7 +22,7 @@ export const pileSizeFor = (amount) => {
 };
 
 const PILE_SCALE = 1.3;
-const FONT = "'Outfit', system-ui, sans-serif";
+const FONT = "'Bricolage Grotesque', system-ui, sans-serif";
 const NOTE_W = 0.62, NOTE_D = 0.32;
 
 /* ---------- textures ---------- */
@@ -87,11 +87,11 @@ function drawLabel(c, amount) {
   x.beginPath(); x.roundRect(left + 4, 30, w, 150, 75); x.fill();
   x.fillStyle = '#fff';
   x.beginPath(); x.roundRect(left, 22, w, 150, 75); x.fill();
-  x.lineWidth = 10; x.strokeStyle = '#8b5cf6'; x.stroke();
-  x.fillStyle = '#1d1a33'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.lineWidth = 10; x.strokeStyle = '#ea4f47'; x.stroke();
+  x.fillStyle = '#20303f'; x.textAlign = 'center'; x.textBaseline = 'middle';
   x.fillText(text, c.width / 2, 101);
   // little pointer under the pill
-  x.fillStyle = '#8b5cf6';
+  x.fillStyle = '#ea4f47';
   x.beginPath(); x.moveTo(c.width / 2 - 22, 176); x.lineTo(c.width / 2 + 22, 176); x.lineTo(c.width / 2, 212); x.fill();
 }
 
