@@ -25,6 +25,7 @@ function connect() {
   ws.onmessage = (e) => {
     const m = JSON.parse(e.data);
     if (m.type === 'state') receive(m);
+    else if (m.type === 'restarted') { if ($('#sheet').dataset.kind === 'new') $('#sheet').close(); toast(`${themName()} started a new game`); }
     else if (m.type === 'error') toast(m.error);
   };
   ws.onclose = () => { toast('Reconnecting…'); setTimeout(connect, backoff); backoff = Math.min(backoff * 2, 5000); };
@@ -162,6 +163,7 @@ function draw(g) {
 
 function render() {
   const sheet = $('#sheet');
+  $('#new').hidden = !S.game;
   if (!S.game) {
     if (sheet.open) sheet.close();
     return lobby();
@@ -300,16 +302,15 @@ function endSheet() {
 }
 
 function helpSheet() {
-  const quit = S && S.game && S.game.phase !== 'over';
   openSheet('help', `<h2>How to play</h2>
     <p><b>Your turn.</b> Take every matching tile from one float, and the rest of that float tips into the open water. Or take every matching tile from the open water. The first to do that each round also gets the rubber duck, which takes up a puddle but lets them start the next round.</p>
     <p><b>Your steps.</b> Put the tiles on one of your five steps. A step holds one kind, and never a kind that row of your pool already has. Spares land in the puddles, and you can put a whole take there if you like.</p>
     <p><b>Scoring.</b> When all the tiles are gone, each full step slides one tile into your pool. It scores the length of the line it joins across, plus the line it joins down, or 1 if it touches nothing. Then each filled puddle loses the points shown on it, though you never go below zero. Unfinished steps wait for the next round.</p>
     <p><b>The end.</b> The game stops after the round when someone finishes a row across. Each full row earns ${R.BONUS.row} more, each full column ${R.BONUS.column}, and all five of one kind ${R.BONUS.kind}. If it’s level, most full rows wins.</p>
-    <div class="btns">${quit ? '<button class="btn plain" data-do="ask-quit">End this game</button>' : ''}<button class="btn" data-do="close">Got it</button></div>`);
+    <div class="btns"><button class="btn" data-do="close">Got it</button></div>`);
 }
-const quitSheet = () => openSheet('quit', `<h2>End this game?</h2><p>It ends for both of you, and the points so far are lost.</p>
-  <div class="btns"><button class="btn plain" data-do="close">Keep playing</button><button class="btn" data-do="quit">End game</button></div>`);
+const newSheet = () => openSheet('new', `<h2>Start a new game?</h2><p>This one ends for both of you, and the points so far are lost.</p>
+  <div class="btns"><button class="btn plain" data-do="close">Keep playing</button><button class="btn" data-do="fresh">New game</button></div>`);
 
 /* ---------- taps ---------- */
 function choose(from, kind) {
@@ -328,10 +329,10 @@ function place(to) {
 }
 const DO = {
   start: () => { $('#sheet').close(); send({ type: 'start' }); },
-  quit: () => { $('#sheet').close(); send({ type: 'quit' }); },
+  fresh: () => { $('#sheet').close(); send({ type: 'start', fresh: true }); },
   close: () => $('#sheet').close(),
   scores: endSheet,
-  'ask-quit': quitSheet,
+  'ask-new': newSheet,
 };
 document.addEventListener('click', (e) => {
   if (e.target === $('#sheet')) return $('#sheet').close(); // the backdrop

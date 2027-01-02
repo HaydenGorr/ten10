@@ -156,7 +156,7 @@ function refresh() {
   for (const t of to) g.troupes[1 - g.me].some((p) => same(p, t)) ? mark(ringGeo, GLOW, t, .04) : mark(discGeo, GLOW, t, .02);
   if (g && !tweens.size) troupes[g.me].forEach((d, i) => { if (i !== chosen && d.visible && !party) { d.position.y = 0; d.rotation.y = d.userData.turn; } });
 
-  $('table').classList.toggle('empty', !g);
+  $('table').classList.toggle('empty', !g); $('new').hidden = !g;
   if (g) {
     const card = (id, opts) => `<div class="card" data-id="${id}">${cardSVG(id, { small: true, ...opts })}</div>`;
     const focus = document.activeElement?.dataset?.id;
@@ -230,11 +230,12 @@ function help() {
     <p><b>Stepping.</b> Dancers hop over anyone in between. Land on one of theirs to catch it. You can’t land on your own.</p>
     <p><b>Passing cards.</b> The card you used goes to the middle and you pick up the one waiting there. The one you used then goes to the other player after their turn, so mind what you pass on.</p>
     <p><b>Stuck?</b> If neither card gives you a step, pass one on without dancing.</p>
-    <div class="btns">${live() ? '<button type="button" class="btn plain" data-do="quit">End this game</button>' : ''}<button type="button" class="btn" data-do="close">Got it</button></div>`, { close: closeSheet, quit: confirmQuit });
+    <div class="btns"><button type="button" class="btn" data-do="close">Got it</button></div>`, { close: closeSheet });
 }
-const confirmQuit = () => openSheet('quit', `<h2>End this game?</h2><p>It ends for both of you, and the wins so far go back to zero.</p>
-  <div class="btns"><button type="button" class="btn plain" data-do="end">End game</button><button type="button" class="btn" data-do="close">Keep playing</button></div>`, { close: closeSheet, end: () => { send({ type: 'quit' }); sheet = null; $('modal').innerHTML = ''; } });
+const confirmNew = () => openSheet('new', `<h2>Start a new game?</h2><p>This one ends for both of you. Your win counts are kept.</p>
+  <div class="btns"><button type="button" class="btn plain" data-do="fresh">New game</button><button type="button" class="btn" data-do="close">Keep playing</button></div>`, { close: closeSheet, fresh: () => { dance = chosen = null; send({ type: 'start', fresh: true }); closeSheet(); } });
 $('help').addEventListener('click', () => S && help());
+$('new').addEventListener('click', confirmNew);
 
 /* ---------- connection ---------- */
 let ws, backoff = 500, toastTimer, endTimer;
@@ -256,8 +257,7 @@ function receive(next) {
     if (fresh) slideCards();
     clearTimeout(endTimer);
     if (g && !live()) endTimer = setTimeout(endSheet, fresh ? 1500 : 0);
-    else if (sheet === 'end' || (g && sheet === 'lobby') || (g && !was && sheet === 'quit')) closeSheet();
-    else if (!g && sheet === 'quit') closeSheet();
+    else if (sheet === 'end' || (g && sheet === 'lobby')) closeSheet();
   } else refresh();
   if (!g && (!sheet || sheet === 'lobby')) lobby();
   document.body.dataset.ready = '1';
@@ -265,7 +265,7 @@ function receive(next) {
 function connect() {
   ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/paw-de-deux/ws`);
   ws.onopen = () => { backoff = 500; send({ type: 'hello', id: new URLSearchParams(location.search).get('as') }); };
-  ws.onmessage = (e) => { const m = JSON.parse(e.data); if (m.type === 'state') receive(m); else if (m.type === 'error') { sent = false; toast(m.error); } };
+  ws.onmessage = (e) => { const m = JSON.parse(e.data); if (m.type === 'state') receive(m); else if (m.type === 'restarted') { dance = chosen = null; if (sheet === 'new') closeSheet(); toast(`${them()} started a new game`); } else if (m.type === 'error') { sent = false; toast(m.error); } };
   ws.onclose = () => { sent = false; toast('Reconnecting…'); setTimeout(connect, backoff); backoff = Math.min(backoff * 2, 5000); };
 }
 

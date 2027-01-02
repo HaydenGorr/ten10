@@ -384,6 +384,13 @@ function handle(ws, ctx, msg) {
         return resetToLobby(room);
       }
       return broadcast(room);
+
+    case 'newGame': { // drop this game and pick new words (the page asks first)
+      if (room.phase === 'lobby') return;
+      const o = other(room, p);
+      if (o) send(o.ws, { type: 'restarted' });
+      return resetToLobby(room);
+    }
   }
 }
 

@@ -158,6 +158,10 @@ assert.ok(ends.catch && ends.plate, 'both endings came up');
     assert.deepStrictEqual(r.last().game.result, { winner: 0, how: 'plate' });
     await r.say({ type: 'start' });
     assert.deepStrictEqual([h.last().game.phase, h.last().game.players[0].wins], ['play', 1]);
+    await play();
+    await r.say({ type: 'start', fresh: true });
+    assert.deepStrictEqual([h.last().game.phase, h.last().game.seq, h.last().game.players[0].wins], ['play', 0, 1], 'a new game can start mid-game and keeps the wins');
+    assert.deepStrictEqual(h.got[h.got.length - 2], { type: 'restarted', by: 'player-rachel' });
     await r.say({ type: 'quit' });
     assert.strictEqual(h.last().game, null);
   } finally {

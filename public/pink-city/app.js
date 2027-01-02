@@ -36,6 +36,7 @@
     ws.onmessage = (e) => {
       const m = JSON.parse(e.data);
       if (m.type === 'state') receive(m);
+      else if (m.type === 'restarted') { clearPick(); if (sheetKind === 'new') closeSheet(); toast(`${themName()} started a new game`); }
       else if (m.type === 'error') toast(m.error);
     };
     ws.onclose = () => { toast('Reconnecting…'); setTimeout(connect, backoff); backoff = Math.min(backoff * 2, 5000); };
@@ -193,6 +194,7 @@
 
   /* ---------- drawing ---------- */
   function render() {
+    $('#new').hidden = !S.game;
     const focus = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.f;
     if (!S.game) app.replaceChildren(lobby());
     else {
@@ -311,18 +313,18 @@
       para('Selling.', 'Sell any number of one kind and collect its rupees, biggest first. Rubies, gold and silver sell in twos or more. Prices are rolled afresh each round, so check them before you sell. Selling three, four, or five and up also earns a hidden bonus of 1 to 3, 4 to 6, or 8 to 10.'),
       para('The end.', 'A round stops when three kinds of goods have no rupees left, or the deck can’t refill the bazaar. The biggest caravan of camels earns 5 more. If it’s level, most bonuses wins, then most rupee tokens. Whoever lost starts the next round.'),
       h('div', { class: 'btns' },
-        S && S.game && S.game.phase !== 'over' && h('button', { class: 'btn plain', type: 'button', onclick: quitSheet }, 'End this game'),
         h('button', { class: 'btn', type: 'button', onclick: closeSheet }, 'Got it')));
   }
-  function quitSheet() {
-    openSheet('quit',
-      h('h2', {}, 'End this game?'),
-      h('p', {}, 'It ends for both of you, and the garlands so far are lost.'),
+  function newSheet() {
+    openSheet('new',
+      h('h2', {}, 'Start a new game?'),
+      h('p', {}, 'This one ends for both of you, and the garlands so far are lost.'),
       h('div', { class: 'btns' },
         h('button', { class: 'btn plain', type: 'button', onclick: closeSheet }, 'Keep playing'),
-        h('button', { class: 'btn', type: 'button', onclick: () => { send({ type: 'quit' }); closeSheet(); } }, 'End game')));
+        h('button', { class: 'btn', type: 'button', onclick: () => { clearPick(); send({ type: 'start', fresh: true }); closeSheet(); } }, 'New game')));
   }
   $('#help').addEventListener('click', helpSheet);
+  $('#new').addEventListener('click', newSheet);
 
   connect();
 })();
