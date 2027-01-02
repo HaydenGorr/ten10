@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { cardSVG } from '/paw-de-deux/cards.js';
 import { dancer } from '/paw-de-deux/dancer.js';
-import { picnic, EDGE } from '/paw-de-deux/picnic.js';
+import { wood } from '/paw-de-deux/nutcracker.js';
+import { blanket, EDGE } from '/paw-de-deux/blanket.js';
 
 // The server holds the game; this draws what it sends and turns taps into one step at a time.
 const R = window.PawDeDeuxRules, { DANCES, same } = R;
@@ -29,14 +30,14 @@ renderer.toneMapping = THREE.NeutralToneMapping;
 renderer.shadowMap.enabled = true;
 $('stage').append(renderer.domElement);
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(26, 1, .1, 100);
-scene.background = new THREE.Color('#6cae44');
+scene.background = new THREE.Color('#93aaec');
 scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), .03).texture;
 scene.environmentIntensity = .58;
 const sun = new THREE.DirectionalLight('#fff1d6', 2.5);
 sun.position.set(-5, 11, 6); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8 }); sun.shadow.normalBias = .02; sun.shadow.radius = 5;
 scene.add(sun);
-picnic(scene); // the blanket's top is y = 0 and each square is one unit
+wood(scene); blanket(scene); // the blanket's top is y = 0 and each square is one unit
 
 // The server counts squares from player 0's side. Everyone sees their own side nearest.
 const flip = ([c, r]) => (game() && game().me === 1 ? [4 - c, 4 - r] : [c, r]);
@@ -219,7 +220,7 @@ function closeSheet() { sheet = null; $('modal').innerHTML = ''; if (S && !game(
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && sheet && sheet !== 'lobby') closeSheet(); });
 const start = () => send({ type: 'start' });
 const here = () => `<p class="here ${themHere() ? 'on' : ''}">${themHere() ? `${them()} is here` : `${them()} isn’t here yet`}</p>`;
-const lobby = () => openSheet('lobby', `<h2>Paw de Deux</h2><p>A quick dance duel on a picnic blanket. Catch ${them()}’s lead dancer, or get yours onto ${them()}’s plate.</p>
+const lobby = () => openSheet('lobby', `<h2>Paw de Deux</h2><p>A quick dance duel in the Nutcracker’s snowy wood. Catch ${them()}’s lead dancer, or get yours onto ${them()}’s plate.</p>
   <button type="button" class="btn" data-do="start">Start a game with ${them()}</button>${here()}`, { start }, true);
 function endSheet() {
   const g = game();
@@ -276,7 +277,7 @@ function connect() {
   ws.onclose = () => { sent = false; toast('Reconnecting…'); setTimeout(connect, backoff); backoff = Math.min(backoff * 2, 5000); };
 }
 
-/* ---------- camera: fit the blanket inside #frame, and let the lawn run on behind everything ---------- */
+/* ---------- camera: fit the blanket inside #frame, and let the snow run on behind everything ---------- */
 let fitted = '';
 function fit() {
   const f = $('frame').getBoundingClientRect(), key = [innerWidth, innerHeight, f.left, f.top, f.width, f.height].join();
