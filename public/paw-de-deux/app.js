@@ -7,6 +7,7 @@ import { picnic, EDGE } from '/paw-de-deux/picnic.js';
 // The server holds the game; this draws what it sends and turns taps into one step at a time.
 const R = window.PawDeDeuxRules, { DANCES, same } = R;
 const COLOURS = { 'player-hayden': '#6d3df0', 'player-rachel': '#f0348c' };
+const OUTFITS = { 'player-hayden': 'tails', 'player-rachel': 'tutu' };
 const GLOW = '#ff9d00';
 const $ = (id) => document.getElementById(id);
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -50,9 +51,9 @@ function cast() {
   if (troupes) return;
   const ids = Object.keys(S.people);
   troupes = ids.map((id, side) => Array.from({ length: 5 }, (_, i) => {
-    const d = dancer({ color: COLOURS[id], lead: !i, pose: i % 2 ? 1 : -1 });
-    // yours are turned to face you and theirs look across the blanket, so every face can be seen
-    d.userData = { side, i, turn: (id === S.me ? [.25, .5, .55, -.45, -.5] : [-.15, .35, .3, -.4, -.3])[i] };
+    const d = dancer({ color: COLOURS[id], outfit: OUTFITS[id], lead: !i, pose: i % 2 ? 1 : -1 });
+    // each troupe faces the other, so yours have their backs to you; a slight turn keeps them from looking like a parade
+    d.userData = { side, i, turn: (id === S.me ? Math.PI : 0) + [-.1, .2, .15, -.2, -.15][i] };
     scene.add(d);
     return d;
   }));
